@@ -1773,3 +1773,62 @@ Implementation must return the exact child SHA/parent, direct compare (1 ahead/0
 The next mandatory gate is a **fresh independent Engineering review of the exact committed child SHA**. Only after Engineering PASS may PM run a new exact-head preflight and consider one separately authorized CI/package action. No CI, tag, rerun, package/artifact, QC, install/rollback, target journal access/repair/acknowledgement, runtime/inference, campaign, RAG, benchmark, merge or release is authorized now.
 
 Issue #40 remains a separate shared RPG-core correction branch and gate. Do not mix its files, source pins, or review evidence with Issue #45. PR #47 remains OPEN / DRAFT / UNMERGED and documentation-only.
+
+
+## 39. Continuity chat 24 — Engineering CHANGES REQUESTED on c3f043f; packet-ID producer correction commissioned
+
+### 39.1 Exact candidate and review disposition
+
+Implementation's published candidate is exact `c3f043f7c8d161270d2c32843601ac4ac2e6f7f2` on `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`, a normal single-parent child of `8c0027db265f42e3b133bd0b82fc7da2928f70cd`. Engineering reviewed that exact SHA and returned **CHANGES REQUESTED** in Issue #40 comment [#8273448518](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8273448518).
+
+PM independently verified:
+- live branch ref equals c3f043f;
+- raw commit metadata has exactly one parent, 8c0027d;
+- direct compare 8c0027d...c3f: 1 ahead / 0 behind, exactly four paths (workflow, RpgCampaignCore, RpgTurnContract, Test-LocalAIRpgCrossMode);
+- cumulative compare b98f9da...c3f: 5 ahead / 0 behind, exactly the same nine cumulative paths;
+- workflow guard expects five commits ahead and exact nine-path membership;
+- combined status has zero entries; push and pull-request workflow queries each return zero runs;
+- PR #47 remains OPEN / DRAFT / UNMERGED.
+
+The complete TurnRequest validator reconstruction and narrow legacy ProposalId retry compatibility are reviewed as source-level improvements, but PowerShell 5.1 parsing and synthetic suites were not run. The new blocking finding is accepted. Candidate c3f043f and all ancestors remain immutable.
+
+### 39.2 Confirmed producer-boundary defect
+
+In `LocalAI/Launcher/Engine/RpgTurnContract.ps1`, `New-LocalAIRpgTurnRequest` reads `IncludedSourceEventIds` as a collection and then builds `SourceEvents` by filtering `Campaign.Events` with `$allowed -contains EventId`.
+
+This silently collapses duplicate IDs and drops foreign/unknown IDs before the shared validator sees the request. The validator cannot recover provenance that the producer has already discarded. The producer must reject the original malformed packet rather than sanitize it.
+
+Relevant route findings:
+- Qwen's `Invoke-Qwen36RpgTurn` calls the shared request constructor before `Send-Qwen36ConversationTurn`.
+- Legacy's `Invoke-LocalAIRpgLegacyCampaignTurn` validates the shared TurnRequest before entering `Invoke-LocalAIRpgLegacyTurnAdapter` / StageInvoker / PipelineRunner.
+- Qwen's outer caller records `PlayerTurnPrepared` and `RpgContextPacketPrepared` before it calls the shared constructor. The Qwen/RPG module is protected by the current workflow guard; do not edit it or weaken that protection. Tests must treat these caller-prepared records as the pre-construction baseline, then prove the failed constructor adds no further campaign/provenance writes or generation.
+- The existing Legacy malformed-RecentAcceptedTurns tests already assert no stage invocation and no campaign/provenance writes; preserve and extend this route discipline.
+
+### 39.3 PM correction order
+
+PM accepted Engineering's finding and commissioned one bounded follow-up in Issue #40 comment [#8273499542](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8273499542).
+
+**Starting branch/head:** `rpg-demo-shared-core-ps51-batch-fix-2027-01-01` / `c3f043f7c8d161270d2c32843601ac4ac2e6f7f2`.  
+**Required sole parent:** exact c3f043f.
+
+Exactly one normal single-parent child commit is authorized, with exactly four direct-child paths:
+1. `.github/workflows/test-baseline-qwen-chat-rpg.yml`
+2. `LocalAI/Launcher/Engine/RpgTurnContract.ps1`
+3. `Tests/Baseline/Test-LocalAIRpgCrossMode.ps1`
+4. `Tests/Baseline/Test-Qwen36RpgCampaign.ps1`
+
+No fifth path, ancestor rewrite, amend/reset, force push or unrelated correction. In particular, `RpgCampaignCore.ps1` is excluded from direct edits; preserve the legacy ProposalId retry correction from c3f043f byte-for-byte.
+
+The producer must validate each original IncludedSourceEventId before source selection: valid nonblank ID value, unique ID, and exact resolution to one canonical campaign event. Duplicate, blank/null, foreign/unknown, zero-match or ambiguous canonical IDs must be rejected, not coerced, filtered or deduplicated. Preserve current PlayerTurnPrepared identity and source-evidence checks. Only after the entire list passes may the source catalogue and TurnRequest be constructed; prove one-to-one cardinality and identity through packet IDs, SourceEventIds and SourceEvents.
+
+Regression tests must cover duplicate and foreign IDs independently through both Qwen request construction (before the generation/send seam) and Legacy construction/campaign adapter path (before StageInvoker/PipelineRunner). Each rejected case must prove the relevant generation/stage sentinel remains uncalled and no additional campaign or execution/provenance writes result from rejection. Preserve valid one/multiple ID cases and all missing/null/scalar/empty, canonical event, agency, proposal, retry, confirmation, rejection and recovery tests. Do not make a malformed test fixture pass by removing the offending IDs.
+
+### 39.4 Exact ancestry/path guard and next gate
+
+The child must make the controlled workflow guard require exactly **6 commits ahead / 0 behind** from Engineering-PASS ancestor b98f9da, while retaining the **same exact nine cumulative paths** already authorized. No tenth path, missing path, path-set relaxation or protected-payload weakening.
+
+Implementation returns exact child SHA/parent; direct compare 1/0 and exactly four paths; cumulative compare 6/0 and the exact same nine paths; request-constructor call-site inventory; source ID validation contract; Qwen/Legacy test-to-route matrix and no-side-effect assertions; workflow guard results; and parser/test commands with executed evidence separated from authored-only tests.
+
+After the child returns, PM performs fresh exact-head preflight and requests a fresh independent Engineering review of that exact SHA. Only after Engineering PASS may PM perform another exact-head preflight and consider one controlled Windows CI/package action.
+
+No CI, workflow dispatch, tag, rerun, package/artifact, QC, install/rollback, target, runtime/inference, campaign operation, RAG, benchmark, merge or release is authorized now. No target state is to be read or modified. The failed shared-core tag -02/run #53082786071/no-artifact remain immutable. Issue #45 remains a separate workstream. PR #47 remains OPEN / DRAFT / UNMERGED.
