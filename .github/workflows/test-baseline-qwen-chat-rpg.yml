@@ -213,8 +213,8 @@ jobs:
           }
           $compare = Invoke-RestMethod -Method Get -Headers $headers -Uri ("https://api.github.com/repos/{0}/compare/{1}...{2}" -f $ownerRepo, $expectedParent, $env:SOURCE_HEAD_SHA)
           if ([string]$compare.status -cne "ahead") { throw ("Expected candidate ahead of its approved source baseline; compare status: " + [string]$compare.status) }
-          if ($isSharedCoreTagPush -and ([int]$compare.ahead_by -ne 10 -or [int]$compare.behind_by -ne 0)) {
-            throw "The controlled shared RPG tag must identify the exact ten-commit implementation/source/workflow chain directly on the Engineering-PASS source."
+          if ($isSharedCoreTagPush -and ([int]$compare.ahead_by -ne 13 -or [int]$compare.behind_by -ne 0)) {
+            throw "The controlled shared RPG tag must identify the exact thirteen-commit implementation/source/workflow chain directly on the Engineering-PASS source."
           }
           $boundaryDescription = if ($isSharedCoreTagPush) { "shared RPG source/workflow/package-identity batch" } else { "PM101 package-only candidate" }
           $changed = @($compare.files | ForEach-Object { [string]$_.filename })
