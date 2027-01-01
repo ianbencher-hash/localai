@@ -765,22 +765,22 @@ This addendum records the current narrow RPG correction queue. It does not repla
 
 ### Queue ownership and Option C
 
-There is one Implementation owner, not parallel issue-specific owners. Issue #40 is active first; Issue #45 is queued second. Do not interleave the assignments.
+There is one Implementation owner, not parallel issue-specific owners. Issue #40 remains active first; Engineering PASS is recorded, but PM preflight is CHANGES REQUIRED due the stale 10-commit workflow guard. A workflow-only child is authorized to require 13 commits. Issue #45 is queued second. Do not interleave the assignments.
 
 ### Issue #40 current exact state
 
 - Branch: `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`.
-- Required order parent: `7f83d74660c5cf3e009fdbc4884d84e649da83b1`.
-- Functional commit: `f3a022414a587ade2bb22d9e03bf6384bd1b8d0e`.
-- Final head: `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`.
-- Implementation handoff: [Issue #40 comment #8282408586](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282408586).
-- PM disposition / Engineering handoff: [Issue #40 comment #8282544052](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282544052).
-
-The correction order required one child commit, but delivery contains two normal linear commits. PM accepted the bounded deviation for Engineering review only: the first is the functional correction; the second restores incidental variable names in the same authorized source file. No path or cumulative scope expansion occurred. Do not rewrite history. Direct compare from order parent is 2 ahead / 0 behind across exactly two authorized paths. Cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16` is 12 ahead / 0 behind with the exact original nine-path allowlist.
-
-The correction enforces canonical ordered-dictionary unresolved-thread records, exactly one total ThreadId match and Open status, shared validation/replay identity rules, exact-target mutation, and mutex-held ledger revalidation before append. Tests author direct, duplicate/non-Open, no-mutation/no-append, malformed replay, unrelated-record preservation, and persisted Qwen/Legacy lifecycle/cache reconstruction coverage.
-
-Windows PowerShell 5.1 parsing and tests were not executed by Implementation. The next gate is independent Engineering review of the exact final SHA, followed by fresh PM exact-head preflight. No CI/tag/package/artifact/QC/merge/release/target action is authorized.
+- Source/test candidate: `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`.
+- Required source/test order parent: `7f83d74660c5cf3e009fdbc4884d84e649da83b1`.
+- Functional commit: `f3a022414a587ade2bb22d9e03bf6384bd1b8d0e`; cleanup child/final candidate: `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`.
+- PM accepted the two-commit history deviation for review only in #8282544052.
+- Engineering PASS, exact SHA, static source/test review only: [#8282679957](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282679957). No PowerShell host or tests were available; execution remains unverified.
+- Fresh PM preflight: [#8282756195](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282756195), **CHANGES REQUIRED**.
+- Verified direct comparison from order parent: 2 ahead / 0 behind across exactly `RpgCampaignCore.ps1` and `Test-LocalAIRpgCrossMode.ps1`. Cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16`: 12 ahead / 0 behind, exact original nine-path set.
+- Accepted baseline branch remains `baseline-qwen-chat-rpg-2026-12-29` at `4fec072e6a7696074ccc14cc88c2d9d76919d95d`. All seven protected Qwen payload blobs match the cumulative ancestor.
+- Workflow currently still requires 10 commits. Its prior guard-parent `7f83d74660c5cf3e009fdbc4884d84e649da83b1` was 10 ahead; the current candidate is 12 ahead. One new workflow child will become commit 13.
+- **Current correction order:** same branch, exact parent `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`, only `.github/workflows/test-baseline-qwen-chat-rpg.yml`; update shared-core tag guard 10 → 13 and diagnostic ten-commit → thirteen-commit. Preserve expected ancestor, zero-behind requirement, exact nine-path allowlist, accepted baseline pin, protected-payload checks, PM101 package-only path, triggers and all parser/test/package steps.
+- After delivery: new Engineering review of the workflow child, then fresh PM preflight. No CI, tag, package, artifact, QC, merge, release or target action is authorized. Remote tag `-06` absent; local state unknown. Tag `-05` and run #53142943055 remain immutable.
 
 ### Issue #45 queued state
 
