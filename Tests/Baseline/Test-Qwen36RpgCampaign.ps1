@@ -352,7 +352,7 @@ try {
     $foreignChatAfterAck=Get-Qwen36Conversation -ConversationId $foreignChat.Metadata.ConversationId -BasePath $root
     $foreignCampaignAfterAck=Get-Qwen36RpgCampaign -CampaignId $foreignRpgCampaign.Metadata.CampaignId -BasePath $root
     $foreignChatAck=@($foreignChatAfterAck.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $foreignLeaseRequestId -and [bool]$_.Data.NoRetry})
-    Assert-True ($foreignMenuResult -ceq 'Resume') 'RPG option 4 completes the exact foreign blocker acknowledgement and returns to the same campaign.'
+    Assert-True ($foreignMenuResult -ceq 'Back') 'RPG option 4 completes the exact foreign blocker acknowledgement without treating the unrelated campaign as resumed.'
     Assert-True ($foreignChatAfterAck.Metadata.Status -ceq 'Active' -and [string]$foreignChatAfterAck.Metadata.LastRequestId -ceq $foreignLeaseRequestId -and $foreignChatAck.Count -eq 1) 'The original ordinary-chat conversation receives one durable no-retry acknowledgement and becomes Active.'
     Assert-True ((Get-Qwen36LeaseActive -BasePath $root).Status -ceq 'Free') 'The global generation lane is released only after the foreign conversation acknowledgement is durable.'
     Assert-True ($foreignCampaignAfterAck.Projection.Status -ceq 'Active' -and [int]$foreignCampaignAfterAck.Projection.TurnNumber -eq 0) 'Acknowledging the foreign chat blocker does not mutate the current RPG campaign turn state.'
@@ -464,6 +464,8 @@ try {
     $script:consoleDisplayLines=New-Object System.Collections.ArrayList
     $script:resolverCalls=New-Object System.Collections.ArrayList
     function Get-Qwen36Conversation {param([string]$ConversationId,[string]$BasePath='') return $script:fakeRpgConversation}
+    $script:rpgBlockingLeaseDisplay=$null
+    function Get-Qwen36UnresolvedLeaseDisplay {param([string]$BasePath='') return $script:rpgBlockingLeaseDisplay}
     function Resolve-Qwen36ConversationUnknownOutcome {
         param([string]$ConversationId,[string]$Confirmation,[string]$BasePath='',[string]$ExpectedRequestId='')
         $script:resolveCallCount++
@@ -515,6 +517,11 @@ try {
         [void]$script:consoleDisplayLines.Add([string]$Object)
     }
 
+    $script:rpgBlockingLeaseDisplay=[pscustomobject]@{
+        Status='OutcomeUnknown';RecoveryPhase='UnknownReconciledAwaitingNoRetry';RecoveryVerified=$true
+        RequestId='console-unknown-request';ConversationId=[string]$unknownConsoleCampaign.Metadata.ConversationId
+        LeaseId='11111111111141118111111111111111';DispatchId='22222222222242228222222222222222';OwnerPid=14280
+    }
     $script:consoleInputQueue=New-Object System.Collections.Queue
     $script:consoleInputQueue.Enqueue('/back')
     $script:consoleReadPrompts=New-Object System.Collections.ArrayList
@@ -527,6 +534,11 @@ try {
 
     $script:fakeRpgConversation=[pscustomobject]@{Metadata=[pscustomobject]@{Status='OutcomeUnknown';LastRequestId='conversation-request-new'};Events=@()}
     $script:consoleInputQueue=New-Object System.Collections.Queue
+    $script:rpgBlockingLeaseDisplay=[pscustomobject]@{
+        Status='OutcomeUnknown';RecoveryPhase='UnknownReconciledAwaitingNoRetry';RecoveryVerified=$true
+        RequestId='campaign-request-old';ConversationId=[string]$mismatchCampaign.Metadata.ConversationId
+        LeaseId='33333333333343338333333333333333';DispatchId='44444444444444448444444444444444';OwnerPid=14280
+    }
     $script:consoleInputQueue.Enqueue('4')
     $script:consoleInputQueue.Enqueue('0')
     $script:consoleReadPrompts=New-Object System.Collections.ArrayList
@@ -549,6 +561,11 @@ try {
         )
     }
     $script:consoleInputQueue=New-Object System.Collections.Queue
+    $script:rpgBlockingLeaseDisplay=[pscustomobject]@{
+        Status='OutcomeUnknown';RecoveryPhase='UnknownReconciledAwaitingNoRetry';RecoveryVerified=$true
+        RequestId=$matchingRequestId;ConversationId=[string]$matchingCampaign.Metadata.ConversationId
+        LeaseId='55555555555545558555555555555555';DispatchId='66666666666646668666666666666666';OwnerPid=14280
+    }
     $script:consoleInputQueue.Enqueue('4')
     $script:consoleInputQueue.Enqueue('I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT')
     $script:consoleReadPrompts=New-Object System.Collections.ArrayList
@@ -577,6 +594,11 @@ try {
         )
     }
     $script:consoleInputQueue=New-Object System.Collections.Queue
+    $script:rpgBlockingLeaseDisplay=[pscustomobject]@{
+        Status='OutcomeUnknown';RecoveryPhase='UnknownReconciledAwaitingNoRetry';RecoveryVerified=$true
+        RequestId=$recoveryRequestId;ConversationId=[string]$recoveryCampaign.Metadata.ConversationId
+        LeaseId='77777777777747778777777777777777';DispatchId='88888888888848888888888888888888';OwnerPid=14280
+    }
     $script:consoleInputQueue.Enqueue('4')
     $script:consoleInputQueue.Enqueue('I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT')
     $script:consoleReadPrompts=New-Object System.Collections.ArrayList
@@ -592,9 +614,30 @@ try {
         [string]$script:resolverCalls[0].ConversationId -ceq [string]$recoveryCampaign.Metadata.ConversationId) 'Crash recovery invokes the resolver exactly once with the expected request and conversation IDs.'
     Assert-True ($recoveryAck.Count -eq 1) 'Crash recovery is idempotent and does not append a duplicate acknowledgement.'
 
+    # Phase B has an already-durable no-retry decision. Option 4 may retry
+    # automatic finalization, but must never ask the user for the phrase again.
+    $script:rpgBlockingLeaseDisplay=[pscustomobject]@{
+        Status='OutcomeUnknown';RecoveryPhase='GlobalNoRetryPersistedAwaitingFinalization';RecoveryVerified=$false
+        RequestId='99999999999949998999999999999999';ConversationId=[Guid]::NewGuid().ToString('N')
+        LeaseId='aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa';DispatchId='bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb';OwnerPid=14280
+        RecoveryReason='Synthetic Phase B finalization still blocked.'
+    }
+    $script:consoleInputQueue=New-Object System.Collections.Queue
+    $script:consoleInputQueue.Enqueue('4')
+    $script:consoleInputQueue.Enqueue('0')
+    $script:consoleReadPrompts=New-Object System.Collections.ArrayList
+    $script:consoleDisplayLines.Clear()
+    $script:resolveCallCount=0
+    $script:resolverCalls.Clear()
+    $phaseBMenuReturn=Invoke-Qwen36RpgCampaignControls -CampaignId $foreignRpgCampaign.Metadata.CampaignId -BasePath $root
+    Assert-True ($phaseBMenuReturn -ceq 'Back' -and $script:resolveCallCount -eq 0 -and $script:resolverCalls.Count -eq 0) 'RPG Phase B route does not invoke the shared resolver or request a second acknowledgement.'
+    Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -like 'Type exactly:*'}).Count -eq 0 -and
+        @($script:consoleDisplayLines|Where-Object{$_ -like '*No second acknowledgement will be requested*'}).Count -gt 0) 'RPG Phase B visibly remains blocked and explicitly refuses a second no-retry prompt.'
+
     Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
     Remove-Item Function:\Write-Host -ErrorAction SilentlyContinue
     Remove-Item Function:\Get-Qwen36Conversation -ErrorAction SilentlyContinue
+    Remove-Item Function:\Get-Qwen36UnresolvedLeaseDisplay -ErrorAction SilentlyContinue
     Remove-Item Function:\Resolve-Qwen36ConversationUnknownOutcome -ErrorAction SilentlyContinue
 
     Write-Host 'BASELINE QWEN36 RPG CAMPAIGN TESTS PASS' -ForegroundColor Green

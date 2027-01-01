@@ -1838,7 +1838,15 @@ try{
         $raceAfterCrash=Get-Qwen36Conversation -ConversationId $raceConversation.Metadata.ConversationId -BasePath $root
         $raceUnknownCount=@($raceAfterCrash.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $raceRequestId}).Count
         $raceRejectedCount=@($raceAfterCrash.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $raceRequestId}).Count
-        Assert-True ($raceCrashRecovery.Status -eq 'OutcomeUnknown' -and $raceAfterCrash.Metadata.Status -eq 'OutcomeUnknown' -and $raceUnknownCount -eq 1 -and $raceRejectedCount -eq 0) 'An interrupted dispatched request remains OutcomeUnknown and is never misclassified as pre-dispatch rejected.'
+        $raceActiveAfter=Get-Qwen36LeaseActive -BasePath $root
+        Assert-True ($raceCrashRecovery.Status -eq 'OutcomeUnknown' -and [bool]$raceCrashRecovery.Recovered -and
+            [string]$raceCrashRecovery.RecoveryPhase -ceq 'UnknownReconciledAwaitingNoRetry' -and [bool]$raceCrashRecovery.RecoveryVerified -and
+            [string]$raceCrashRecovery.PreviousRequestId -ceq $raceRequestId -and
+            [string]$raceCrashRecovery.PreviousConversationId -ceq $raceConversation.Metadata.ConversationId -and
+            [string]$raceCrashRecovery.PreviousLeaseId -ceq [string]$raceActiveAfter.LeaseId -and
+            [string]$raceCrashRecovery.PreviousDispatchId -ceq [string]$raceActiveAfter.DispatchId -and
+            $raceAfterCrash.Metadata.Status -eq 'OutcomeUnknown' -and $raceUnknownCount -eq 1 -and $raceRejectedCount -eq 0 -and
+            $raceActiveAfter.Status -eq 'OutcomeUnknown') 'Same-conversation owner exit is verified as Phase A with the exact prior tuple while the global lane stays blocked and the request is never rejected or replayed.'
         Resolve-Qwen36ConversationUnknownOutcome -ConversationId $raceConversation.Metadata.ConversationId -ExpectedRequestId $raceRequestId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root
         $raceAcknowledged=Get-Qwen36Conversation -ConversationId $raceConversation.Metadata.ConversationId -BasePath $root
         $raceActive=Get-Qwen36LeaseActive -BasePath $root
@@ -2364,10 +2372,222 @@ try{
     Assert-True ($persistenceIntermediate.Metadata.Status -eq 'RequestPending' -and @($persistenceIntermediate.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $persistenceRequestId}).Count -eq 1) 'The durable unknown event is retained while failed metadata persistence is reported.'
     Remove-Item Function:\Write-Qwen36AtomicJson -ErrorAction SilentlyContinue
     Set-Item -Path Function:\Write-Qwen36AtomicJson -Value $script:realAtomicWriter
-    $persistenceRetry=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $persistenceRetry=Recover-Qwen36ConversationPendingRequest -ConversationId $persistenceConversation.Metadata.ConversationId -BasePath $root
     $persistenceAfter=Get-Qwen36Conversation -ConversationId $persistenceConversation.Metadata.ConversationId -BasePath $root
-    Assert-True ($persistenceRetry.Status -eq 'BlockedUnresolved' -and [bool]$persistenceRetry.RecoveryVerified -and $persistenceAfter.Metadata.Status -eq 'OutcomeUnknown') 'Retry after persistence failure completes metadata recovery without releasing the unknown lease.'
+    Assert-True ($persistenceRetry.Status -eq 'OutcomeUnknown' -and [bool]$persistenceRetry.Recovered -and
+        [string]$persistenceRetry.RecoveryPhase -ceq 'UnknownReconciledAwaitingNoRetry' -and [bool]$persistenceRetry.RecoveryVerified -and
+        $persistenceAfter.Metadata.Status -eq 'OutcomeUnknown' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'Retry through the pending-request caller completes metadata recovery as Phase A without releasing the unknown lease.'
     Assert-True (@($persistenceAfter.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $persistenceRequestId}).Count -eq 1) 'Retry after persistence failure does not duplicate the conversation unknown event.'
+
+    # The pending-request caller must preserve the exact foreign conversation across Phase A.
+    $phaseAForeign=New-Qwen36AcknowledgementFinalizerFixture -Name 'foreign-phase-a-blocker' -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown' -SkipPreparedIntent -SkipConversationAcknowledgement -SkipGlobalAcknowledgement
+    $phaseACaller=New-Qwen36Conversation -BasePath $phaseAForeign.BasePath -SystemPrompt 'Caller must remain byte-identical while a foreign Phase A lease blocks the lane.'
+    $phaseACallerRequest=[Guid]::NewGuid().ToString('N')
+    [void](Add-Qwen36ConversationEvent -ConversationId $phaseACaller.Metadata.ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{
+        RequestId=$phaseACallerRequest;UserText='A separate caller request.';RequestSha256=(Get-Qwen36Sha256Text -Text 'A separate caller request.')
+    }) -BasePath $phaseAForeign.BasePath)
+    Set-Qwen36ConversationStatus -ConversationId $phaseACaller.Metadata.ConversationId -Status 'RequestPending' -Reason 'Foreign Phase A caller fixture.' -RequestId $phaseACallerRequest -BasePath $phaseAForeign.BasePath
+    $phaseACallerDirectory=Get-Qwen36ConversationDirectory -ConversationId $phaseACaller.Metadata.ConversationId -BasePath $phaseAForeign.BasePath
+    $phaseACallerMetadataPath=Join-Path $phaseACallerDirectory 'conversation.json'
+    $phaseACallerEventsPath=Join-Path $phaseACallerDirectory 'events.jsonl'
+    $phaseACallerMetadataBefore=[IO.File]::ReadAllText($phaseACallerMetadataPath)
+    $phaseACallerEventsBefore=[IO.File]::ReadAllText($phaseACallerEventsPath)
+    $phaseAForeignResult=Recover-Qwen36ConversationPendingRequest -ConversationId $phaseACaller.Metadata.ConversationId -BasePath $phaseAForeign.BasePath
+    Assert-True ($phaseAForeignResult.Status -eq 'BlockedUnresolved' -and -not [bool]$phaseAForeignResult.Recovered -and
+        [string]$phaseAForeignResult.RecoveryPhase -ceq 'UnknownReconciledAwaitingNoRetry' -and
+        [string]$phaseAForeignResult.PreviousRequestId -ceq $phaseAForeign.RequestId -and
+        [string]$phaseAForeignResult.PreviousConversationId -ceq $phaseAForeign.ConversationId) 'A foreign Phase A blocker is reported with its exact prior request identity.'
+    Assert-True ([IO.File]::ReadAllText($phaseACallerMetadataPath) -ceq $phaseACallerMetadataBefore -and
+        [IO.File]::ReadAllText($phaseACallerEventsPath) -ceq $phaseACallerEventsBefore) 'Foreign Phase A leaves the caller conversation metadata and journal byte-identical.'
+    # The chat acknowledgement entry point asks for the phrase only in verified Phase A.
+    $phaseAAdmissionRequest=[Guid]::NewGuid().ToString('N')
+    $phaseAAdmission=Enter-Qwen36InteractiveLease -ConversationId ([Guid]::NewGuid().ToString('N') -replace '-','') -RequestId $phaseAAdmissionRequest -PayloadSha256 (Get-Qwen36Sha256Text -Text 'phase-a-new-admission-must-remain-blocked') -BasePath $phaseAForeign.BasePath
+    $phaseAForeignEvents=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $phaseAForeign.BasePath).EventsPath)
+    Assert-True ($phaseAAdmission.Status -eq 'BlockedUnresolved' -and
+        [string]$phaseAAdmission.RecoveryPhase -ceq 'UnknownReconciledAwaitingNoRetry' -and [bool]$phaseAAdmission.RecoveryVerified -and
+        [string]$phaseAAdmission.PreviousRequestId -ceq $phaseAForeign.RequestId -and
+        [string]$phaseAAdmission.PreviousConversationId -ceq $phaseAForeign.ConversationId -and
+        @($phaseAForeignEvents|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired' -and [string]$_.Data.RequestId -ceq $phaseAAdmissionRequest}).Count -eq 0) 'New admission is refused in Phase A with exact blocker identity and no acquisition for the new request.'
+
+    $script:ackUiInput=New-Object System.Collections.Queue
+    $script:ackUiInput.Enqueue($phaseAForeign.RequestId)
+    $script:ackUiInput.Enqueue('I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT')
+    $script:ackUiPrompts=New-Object System.Collections.ArrayList
+    $script:ackUiOutput=New-Object System.Collections.ArrayList
+    function Read-Host {param([string]$Prompt) [void]$script:ackUiPrompts.Add($Prompt);return $script:ackUiInput.Dequeue()}
+    function Write-Host {param([object]$Object,[string]$ForegroundColor) [void]$script:ackUiOutput.Add([string]$Object)}
+    $phaseAChatUi=Invoke-Qwen36InteractiveLeaseAcknowledgement -BasePath $phaseAForeign.BasePath
+    $phaseAConversationAfterUi=Get-Qwen36Conversation -ConversationId $phaseAForeign.ConversationId -BasePath $phaseAForeign.BasePath
+    Assert-True ($phaseAChatUi -eq $true -and $script:ackUiPrompts.Count -eq 2 -and
+        [string]$script:ackUiPrompts[0] -like '*exact prior RequestId*' -and
+        [string]$script:ackUiPrompts[1] -like '*Type exactly:*') 'The chat acknowledgement entry point requests the exact Phase A RequestId and phrase.'
+    Assert-True ($phaseAConversationAfterUi.Metadata.Status -ceq 'Active' -and
+        (Get-Qwen36LeaseActive -BasePath $phaseAForeign.BasePath).Status -ceq 'Free' -and
+        [IO.File]::ReadAllText($phaseACallerMetadataPath) -ceq $phaseACallerMetadataBefore -and
+        [IO.File]::ReadAllText($phaseACallerEventsPath) -ceq $phaseACallerEventsBefore) 'Phase A chat acknowledgement finalizes only the blocker and preserves the foreign caller byte-for-byte.'
+    Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
+    Remove-Item Function:\Write-Host -ErrorAction SilentlyContinue
+
+
+
+    # Same-conversation Phase B through the pending-request caller. The exact
+    # linked campaign must finalize before the caller returns Active.
+    $phaseBSameCaller=New-Qwen36AbandonedLeaseGlobalAcknowledgementFixture -Name 'same-conversation-phase-b-pending-caller' -NoRetryKind 'BooleanTrue' -SkipConversationAcknowledgement
+    $phaseBSameCallerMetadata=Get-Qwen36Conversation -ConversationId $phaseBSameCaller.ConversationId -BasePath $phaseBSameCaller.BasePath
+    $phaseBSameCallerMetadata.Metadata.Status='RequestPending'
+    Write-Qwen36AtomicJson -Path $phaseBSameCallerMetadata.MetadataPath -Value $phaseBSameCallerMetadata.Metadata
+    $phaseBSameCallerResult=Recover-Qwen36ConversationPendingRequest -ConversationId $phaseBSameCaller.ConversationId -BasePath $phaseBSameCaller.BasePath
+    $phaseBSameConversationAfter=Get-Qwen36Conversation -ConversationId $phaseBSameCaller.ConversationId -BasePath $phaseBSameCaller.BasePath
+    $phaseBSameStatusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $phaseBSameConversationAfter -RequestId $phaseBSameCaller.RequestId
+    $phaseBSameCampaignAfter=Get-Qwen36RpgCampaign -CampaignId $phaseBSameCaller.CampaignId -BasePath $phaseBSameCaller.BasePath
+    $phaseBSameCampaignActive=@($phaseBSameCampaignAfter.Events|Where-Object{
+        $_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active' -and [string]$_.Data.RequestId -ceq $phaseBSameCaller.RequestId
+    })
+    Assert-True ($phaseBSameCallerResult.Status -ceq 'Active' -and [bool]$phaseBSameCallerResult.Recovered -and
+        [string]$phaseBSameCallerResult.RecoveryPhase -ceq 'AcknowledgementFinalized' -and [bool]$phaseBSameCallerResult.RecoveryVerified -and
+        $phaseBSameConversationAfter.Metadata.Status -ceq 'Active' -and $phaseBSameStatusHistory.ActiveEvents.Count -eq 1) 'Same-conversation Phase B pending recovery returns Active only after full conversation acknowledgement read-back.'
+    Assert-True ($phaseBSameCampaignAfter.Projection.Status -ceq 'Active' -and $phaseBSameCampaignActive.Count -eq 1 -and
+        (Get-Qwen36LeaseActive -BasePath $phaseBSameCaller.BasePath).Status -ceq 'Free') 'Same-conversation Phase B finalizes the exact linked campaign before freeing the global lane.'
+
+    # A durable Phase B acknowledgement is finalized automatically before an unrelated
+    # pending caller is independently rejected for having no acquisition/dispatch/bytes.
+    $phaseBForeign=New-Qwen36AcknowledgementFinalizerFixture -Name 'foreign-phase-b-blocker' -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown'
+    $phaseBCaller=New-Qwen36Conversation -BasePath $phaseBForeign.BasePath -SystemPrompt 'Caller own pending request must not inherit the foreign RequestId.'
+    $phaseBCallerRequest=[Guid]::NewGuid().ToString('N')
+    [void](Add-Qwen36ConversationEvent -ConversationId $phaseBCaller.Metadata.ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{
+        RequestId=$phaseBCallerRequest;UserText='Independent caller request.';RequestSha256=(Get-Qwen36Sha256Text -Text 'Independent caller request.')
+    }) -BasePath $phaseBForeign.BasePath)
+    Set-Qwen36ConversationStatus -ConversationId $phaseBCaller.Metadata.ConversationId -Status 'RequestPending' -Reason 'Foreign Phase B caller fixture.' -RequestId $phaseBCallerRequest -BasePath $phaseBForeign.BasePath
+    $phaseBForeignResult=Recover-Qwen36ConversationPendingRequest -ConversationId $phaseBCaller.Metadata.ConversationId -BasePath $phaseBForeign.BasePath
+    $phaseBCallerAfter=Get-Qwen36Conversation -ConversationId $phaseBCaller.Metadata.ConversationId -BasePath $phaseBForeign.BasePath
+    $phaseBForeignAfter=Get-Qwen36Conversation -ConversationId $phaseBForeign.ConversationId -BasePath $phaseBForeign.BasePath
+    $phaseBForeignAck=@($phaseBForeignAfter.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $phaseBForeign.RequestId})
+    Assert-True ($phaseBForeignResult.Status -eq 'Active' -and [bool]$phaseBForeignResult.Recovered -and
+        [string]$phaseBForeignResult.RecoveryPhase -ceq 'PreDispatchRecovered' -and
+        $phaseBCallerAfter.Metadata.Status -ceq 'Active' -and [string]$phaseBCallerAfter.Metadata.LastRequestId -ceq $phaseBCallerRequest) 'Foreign Phase B finalizes first, then independently classifies the caller as pre-dispatch rejected.'
+    Assert-True ($phaseBForeignAck.Count -eq 1 -and $phaseBForeignAfter.Metadata.Status -ceq 'Active' -and
+        (Get-Qwen36LeaseActive -BasePath $phaseBForeign.BasePath).Status -ceq 'Free') 'Phase B creates one exact prior conversation acknowledgement and frees the lane only after finalization.'
+    Assert-True (@($phaseBCallerAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $phaseBCallerRequest}).Count -eq 1 -and
+        @($phaseBCallerAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $phaseBForeign.RequestId}).Count -eq 0) 'Foreign Phase B never transfers the prior RequestId onto the caller conversation.'
+
+    # Phase B with a linked campaign and Active metadata but no durable Active status
+    # Phase B repair of metadata-Active / missing-Active-event also uses the
+    # canonical release boundary when no RPG campaign is linked.
+    $phaseBNoCampaign=New-Qwen36AcknowledgementFinalizerFixture -Name 'phase-b-no-campaign-active-metadata-missing-event' -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown'
+    $phaseBNoCampaignConversation=Get-Qwen36Conversation -ConversationId $phaseBNoCampaign.ConversationId -BasePath $phaseBNoCampaign.BasePath
+    $phaseBNoCampaignConversation.Metadata.Status='Active'
+    $phaseBNoCampaignConversation.Metadata.LastRequestId=$phaseBNoCampaign.RequestId
+    Write-Qwen36AtomicJson -Path $phaseBNoCampaignConversation.MetadataPath -Value $phaseBNoCampaignConversation.Metadata
+    $phaseBNoCampaignBeforeHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation (Get-Qwen36Conversation -ConversationId $phaseBNoCampaign.ConversationId -BasePath $phaseBNoCampaign.BasePath) -RequestId $phaseBNoCampaign.RequestId
+    Assert-True ($phaseBNoCampaignBeforeHistory.ActiveEvents.Count -eq 0 -and (Get-Qwen36LeaseActive -BasePath $phaseBNoCampaign.BasePath).Status -eq 'OutcomeUnknown') 'No-campaign Phase B begins with Active metadata but no durable Active status event.'
+    $phaseBNoCampaignRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $phaseBNoCampaign.BasePath
+    $phaseBNoCampaignAfter=Get-Qwen36Conversation -ConversationId $phaseBNoCampaign.ConversationId -BasePath $phaseBNoCampaign.BasePath
+    $phaseBNoCampaignHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $phaseBNoCampaignAfter -RequestId $phaseBNoCampaign.RequestId
+    Assert-True ($phaseBNoCampaignRecovery.Status -eq 'Acknowledged' -and
+        [string]$phaseBNoCampaignRecovery.RecoveryPhase -ceq 'AcknowledgementFinalized' -and
+        $phaseBNoCampaignAfter.Metadata.Status -ceq 'Active' -and $phaseBNoCampaignHistory.ActiveEvents.Count -eq 1 -and
+        (Get-Qwen36LeaseActive -BasePath $phaseBNoCampaign.BasePath).Status -ceq 'Free') 'No-campaign Phase B repairs the unique Active event and releases only after full conversation read-back.'
+
+    # The admission path must release, finalize and reacquire/fence the exact old
+    # lease before a new request can be admitted.
+    $phaseBAdmissionFixture=New-Qwen36AcknowledgementFinalizerFixture -Name 'phase-b-new-admission-fence' -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown'
+    $phaseBAdmissionConversation=New-Qwen36Conversation -BasePath $phaseBAdmissionFixture.BasePath -SystemPrompt 'New request after Phase B.'
+    $phaseBAdmissionRequest=[Guid]::NewGuid().ToString('N')
+    $phaseBAdmissionResult=Enter-Qwen36InteractiveLease -ConversationId $phaseBAdmissionConversation.Metadata.ConversationId -RequestId $phaseBAdmissionRequest -PayloadSha256 (Get-Qwen36Sha256Text -Text 'new request after acknowledged Phase B') -BasePath $phaseBAdmissionFixture.BasePath
+    $phaseBAdmissionOldConversation=Get-Qwen36Conversation -ConversationId $phaseBAdmissionFixture.ConversationId -BasePath $phaseBAdmissionFixture.BasePath
+    $phaseBAdmissionActive=Get-Qwen36LeaseActive -BasePath $phaseBAdmissionFixture.BasePath
+    Assert-True ($phaseBAdmissionResult.Status -eq 'Admitted' -and
+        [string]$phaseBAdmissionResult.RecoveryPhase -ceq 'Admitted' -and
+        $phaseBAdmissionOldConversation.Metadata.Status -ceq 'Active' -and
+        $phaseBAdmissionActive.Status -ceq 'Acquired' -and
+        [string]$phaseBAdmissionActive.RequestId -ceq $phaseBAdmissionRequest -and
+        [string]$phaseBAdmissionActive.ConversationId -ceq $phaseBAdmissionConversation.Metadata.ConversationId) 'New admission occurs only after Phase B finalization and exact prior-lease release/reacquire fencing.'
+    Complete-Qwen36InteractiveLease -Lease $phaseBAdmissionResult.Lease -Outcome RejectedBeforeDispatch -Reason 'Synthetic admission-fence test cleanup.'
+
+
+    # event must repair that event, finalize the exact campaign, then release the lane.
+    $phaseBCampaignFixture=New-Qwen36AbandonedLeaseGlobalAcknowledgementFixture -Name 'phase-b-active-metadata-missing-status-event' -NoRetryKind 'BooleanTrue' -SkipConversationAcknowledgement
+    $phaseBCampaignConversation=Get-Qwen36Conversation -ConversationId $phaseBCampaignFixture.ConversationId -BasePath $phaseBCampaignFixture.BasePath
+    $phaseBActiveLease=Get-Qwen36LeaseActive -BasePath $phaseBCampaignFixture.BasePath
+    [void](Add-Qwen36ConversationEvent -ConversationId $phaseBCampaignFixture.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{
+        RequestId=$phaseBCampaignFixture.RequestId;ConversationId=$phaseBCampaignFixture.ConversationId
+        LeaseId=[string]$phaseBActiveLease.LeaseId;DispatchId=[string]$phaseBActiveLease.DispatchId
+        AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true
+    }) -BasePath $phaseBCampaignFixture.BasePath)
+    $phaseBCampaignConversation.Metadata.Status='Active'
+    $phaseBCampaignConversation.Metadata.LastRequestId=$phaseBCampaignFixture.RequestId
+    Write-Qwen36AtomicJson -Path $phaseBCampaignConversation.MetadataPath -Value $phaseBCampaignConversation.Metadata
+    $phaseBBeforeHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation (Get-Qwen36Conversation -ConversationId $phaseBCampaignFixture.ConversationId -BasePath $phaseBCampaignFixture.BasePath) -RequestId $phaseBCampaignFixture.RequestId
+    Assert-True ($phaseBBeforeHistory.ActiveEvents.Count -eq 0 -and (Get-Qwen36LeaseActive -BasePath $phaseBCampaignFixture.BasePath).Status -eq 'OutcomeUnknown') 'Phase B fixture begins with already-Active metadata but no Active journal event while the lane remains blocked.'
+    $phaseBCampaignRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $phaseBCampaignFixture.BasePath
+    $phaseBCampaignConversationAfter=Get-Qwen36Conversation -ConversationId $phaseBCampaignFixture.ConversationId -BasePath $phaseBCampaignFixture.BasePath
+    $phaseBCampaignHistoryAfter=Get-Qwen36ConversationRequestStatusHistory -Conversation $phaseBCampaignConversationAfter -RequestId $phaseBCampaignFixture.RequestId
+    $phaseBCampaignAfter=Get-Qwen36RpgCampaign -CampaignId $phaseBCampaignFixture.CampaignId -BasePath $phaseBCampaignFixture.BasePath
+    $phaseBCampaignActive=@($phaseBCampaignAfter.Events|Where-Object{
+        $_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active' -and [string]$_.Data.RequestId -ceq $phaseBCampaignFixture.RequestId
+    })
+    Assert-True ($phaseBCampaignRecovery.Status -eq 'Acknowledged' -and
+        [string]$phaseBCampaignRecovery.RecoveryPhase -ceq 'AcknowledgementFinalized' -and [bool]$phaseBCampaignRecovery.RecoveryVerified -and
+        $phaseBCampaignConversationAfter.Metadata.Status -eq 'Active' -and $phaseBCampaignHistoryAfter.ActiveEvents.Count -eq 1) 'Phase B repairs the missing Active event and verifies the conversation before final completion.'
+    Assert-True ($phaseBCampaignAfter.Projection.Status -ceq 'Active' -and $phaseBCampaignActive.Count -eq 1 -and
+        (Get-Qwen36LeaseActive -BasePath $phaseBCampaignFixture.BasePath).Status -eq 'Free') 'The exact linked campaign is reactivated once before the global lane becomes Free.'
+
+    # The canonical release boundary must validate an existing archive before
+    # setting active.json Free. A corrupt archive leaves Phase B blocked.
+    $phaseBCorruptArchive=New-Qwen36AcknowledgementFinalizerFixture -Name 'phase-b-corrupt-existing-archive' -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown'
+    $phaseBCorruptActive=Get-Qwen36LeaseActive -BasePath $phaseBCorruptArchive.BasePath
+    $phaseBCorruptPaths=Get-Qwen36LeasePaths -BasePath $phaseBCorruptArchive.BasePath
+    New-Item -ItemType Directory -Path $phaseBCorruptPaths.ArchivePath -Force|Out-Null
+    $phaseBCorruptArchivePath=Join-Path $phaseBCorruptPaths.ArchivePath ($phaseBCorruptArchive.RequestId+'.unknown.json')
+    $phaseBCorruptArchiveValue=$phaseBCorruptActive|Select-Object *
+    $phaseBCorruptArchiveValue.DispatchId='eeeeeeeeeeee4eee8eeeeeeeeeeeeeee'
+    Write-Qwen36AtomicJson -Path $phaseBCorruptArchivePath -Value $phaseBCorruptArchiveValue
+    $phaseBCorruptActiveBefore=[IO.File]::ReadAllText($phaseBCorruptPaths.ActivePath)
+    $phaseBCorruptRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $phaseBCorruptArchive.BasePath
+    Assert-True ($phaseBCorruptRecovery.Status -eq 'BlockedUnresolved' -and
+        [string]$phaseBCorruptRecovery.RecoveryPhase -ceq 'GlobalNoRetryPersistedAwaitingFinalization' -and
+        -not [bool]$phaseBCorruptRecovery.RecoveryVerified -and
+        [IO.File]::ReadAllText($phaseBCorruptPaths.ActivePath) -ceq $phaseBCorruptActiveBefore -and
+        (Get-Qwen36LeaseActive -BasePath $phaseBCorruptArchive.BasePath).Status -ceq 'OutcomeUnknown') 'A contradictory pre-existing archive is detected before the canonical finalizer can release the global generation lane.'
+    $script:phaseBChatPromptCount=0
+    $script:phaseBChatUiOutput=New-Object System.Collections.ArrayList
+    function Read-Host {param([string]$Prompt) $script:phaseBChatPromptCount++;throw 'Phase B chat UI must not request a second acknowledgement.'}
+    function Write-Host {param([object]$Object,[ConsoleColor]$ForegroundColor) [void]$script:phaseBChatUiOutput.Add([string]$Object)}
+    $phaseBChatUi=Invoke-Qwen36InteractiveLeaseAcknowledgement -BasePath $phaseBCorruptArchive.BasePath
+    Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
+    Remove-Item Function:\Write-Host -ErrorAction SilentlyContinue
+    Assert-True (-not [bool]$phaseBChatUi -and $script:phaseBChatPromptCount -eq 0 -and
+        @($script:phaseBChatUiOutput|Where-Object{$_ -like '*No second acknowledgement will be requested*'}).Count -gt 0) 'The chat acknowledgement UI surfaces Phase B finalization failure without soliciting the no-retry phrase again.'
+    $script:phaseRefreshCallCount=0
+    $script:phaseRefreshPromptCount=0
+    $script:phaseRefreshOutput=New-Object System.Collections.ArrayList
+    function Get-Qwen36UnresolvedLeaseDisplay {
+        param([string]$BasePath='')
+        $script:phaseRefreshCallCount++
+        if($script:phaseRefreshCallCount -eq 1){
+            return [pscustomobject]@{
+                Status='OutcomeUnknown';RecoveryPhase='UnknownReconciledAwaitingNoRetry';RecoveryVerified=$true
+                RequestId='cccccccccccc4ccc8ccccccccccccccc';ConversationId='dddddddddddd4ddd8ddddddddddddddd'
+                LeaseId='aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa';DispatchId='bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb'
+            }
+        }
+        return [pscustomobject]@{
+            Status='OutcomeUnknown';RecoveryPhase='GlobalNoRetryPersistedAwaitingFinalization';RecoveryVerified=$false
+            RequestId='cccccccccccc4ccc8ccccccccccccccc';ConversationId='dddddddddddd4ddd8ddddddddddddddd'
+            LeaseId='aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa';DispatchId='bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb'
+            RecoveryReason='Synthetic phase transition after selection.'
+        }
+    }
+    function Read-Host {param([string]$Prompt) $script:phaseRefreshPromptCount++;if($Prompt -like '*exact prior RequestId*'){return 'cccccccccccc4ccc8ccccccccccccccc'};throw 'The UI must not prompt for the no-retry phrase after a concurrent Phase B transition.'}
+    function Write-Host {param([object]$Object,[ConsoleColor]$ForegroundColor) [void]$script:phaseRefreshOutput.Add([string]$Object)}
+    $phaseShiftUi=Invoke-Qwen36InteractiveLeaseAcknowledgement -BasePath $root
+    Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
+    Remove-Item Function:\Write-Host -ErrorAction SilentlyContinue
+    Remove-Item Function:\Get-Qwen36UnresolvedLeaseDisplay -ErrorAction SilentlyContinue
+    Assert-True (-not [bool]$phaseShiftUi -and $script:phaseRefreshCallCount -eq 2 -and
+        $script:phaseRefreshPromptCount -eq 1 -and
+        @($script:phaseRefreshOutput|Where-Object{$_ -like '*different recovery phase*'}).Count -gt 0) 'Chat acknowledgement UI refreshes after RequestId selection and never prompts when the blocker transitioned from Phase A to Phase B.'
+
 
     $generatedFullTuple=New-Qwen36AcknowledgementFinalizerFixture -Name 'production-full-tuple-writers' -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown' -SkipPreparedIntent -SkipConversationAcknowledgement -SkipGlobalAcknowledgement
     Resolve-Qwen36ConversationUnknownOutcome -ConversationId $generatedFullTuple.ConversationId -ExpectedRequestId $generatedFullTuple.RequestId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $generatedFullTuple.BasePath
