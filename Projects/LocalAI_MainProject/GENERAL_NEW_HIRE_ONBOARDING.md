@@ -859,3 +859,16 @@ The project owner may create this annotated tag and push only this tag to origin
 No branch push, alternate tag, workflow_dispatch, rerun, retry, source/test/workflow modification, QC, merge, release, target/runtime, campaign, RAG or benchmark work is authorized. If the one run fails, preserve tag/run/logs as immutable evidence and stop for a new diagnosis/correction order. If it succeeds, stop after artifact availability for PM artifact/receipt audit; independent QC is another gate.
 
 Do not widen this permission. Issue #45 remains queued second and inactive.
+## 23. Issue #40 controlled workflow run progress — 2027-01-01
+
+The single authorized tag and push-triggered workflow have started. This supersedes the pre-run state recorded in section 22; authorization boundaries in #8283715664 remain unchanged.
+
+- Annotated tag: `rpg-shared-core-pm-ci-20270101-06`.
+- Tag object: `91ec25b755442984a2e10efd4d63b707e6a5af8c`.
+- Exact dereferenced target: `d38aefbe25716c4acb172a887685671038ae4e20`.
+- One push-triggered Actions run: [#53155286294](https://github.com/ianbencher-hash/localai/actions/runs/53155286294), attempt 1, exact head SHA; current observed status is `in_progress`.
+- Job `windows-powershell-51`: job setup and exact checkout passed; Windows PowerShell 5.1 parser/source/module/pipeline validation passed.
+- Synthetic conversation/request-parity/context/lease/crash-recovery tests are currently running.
+- Installer tests, package build, artifact upload and final source-boundary steps have not yet started/completed.
+
+No second tag, branch push, workflow_dispatch, rerun, retry, source edit, QC, merge, release or target operation is authorized. When the one run completes, preserve the run/logs/artifact evidence and stop for PM artifact/receipt audit. Independent QC remains a separate later gate.
