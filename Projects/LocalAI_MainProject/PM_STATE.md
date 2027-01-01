@@ -442,3 +442,27 @@ This is the current execution authorization. It does not alter the accepted sour
 If the run fails, preserve tag/run/logs/partial artifacts as immutable evidence and stop for diagnosis and a new PM order; no rerun/retry. If it passes, stop at artifact availability for PM artifact/receipt audit; independent QC remains separate. No workflow_dispatch, branch push, alternate tag, source edit, second run, QC, merge, release, target/runtime, campaign, RAG or benchmark action is authorized. Failed tag -06 and run #53155286294 remain immutable.
 
 Issue #45 remains queued and inactive; keep one Implementation owner. No fixed calendar deadline is recorded for this gate. The rolling ~40 aggregate team-working-hour outlook is required in future implementation orders and is not a deadline for this CI run.
+
+## 28. Issue #40 second controlled run failed — Session Journal diagnosis-only gate — 2027-01-01
+
+This supersedes the consumed one-run authorization in section 27. Tag -07 and its single run are immutable failed evidence. The only current authority is the diagnosis-only handoff in Issue #40 comment [#8285637765](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8285637765).
+
+### Exact run and result
+- Exact branch/source remains `rpg-demo-shared-core-ps51-batch-fix-2027-01-01` / `7bdb384ea371ece83f4688229064384b3ed9afa2`.
+- Annotated tag `rpg-shared-core-pm-ci-20270101-07`, tag object `ec98e892a3835d40783b86daec401143e1707489`, dereferences to the exact source SHA.
+- The one authorized push-triggered run [#53165949643](https://github.com/ianbencher-hash/localai/actions/runs/53165949643), attempt 1, exact SHA, completed **failure**. Job `windows-powershell-51`, ID `164636910335`.
+- Exact checkout and Windows PowerShell 5.1 parser/source/module/pipeline checks passed. The two corrected one-item SourceEventIds tests were passed over. `Test-Qwen36ChatPersistence.ps1` passed with 225 assertions.
+- The shared `Test-LocalAIRpgCrossMode.ps1` stopped at line 999, assertion: `Read-only Session Journal exposes explicit proposal commitment.`
+- Installer tests, baseline package build, artifact/receipt upload and downstream source-boundary steps were skipped. Run artifact query: zero artifacts. No package or ZIP/SHA-256 receipt exists.
+
+### Initial source hypothesis — awaiting Implementation diagnosis
+At the exact source, `Get-LocalAIRpgSessionJournal` calls `Get-LocalAIRpgCampaign`, iterates the complete `campaign.Events` ledger and returns one row per event. It does not filter to one proposal. The test's Qwen campaign already has an initial confirmed Qwen turn proposal; before line 999, the same campaign's Qwen unresolved-thread fixture then confirms two `AddUnresolvedThread` proposals and one `ResolveUnresolvedThread` proposal. Static control-flow predicts four `StateProposalCommitted` events before the journal assertion, while line 999 requires the total to equal exactly one. This strongly suggests a stale test cardinality expectation, not a demonstrated reader defect. The failed run did not print the actual complete event list/count; treat four as a source-derived prediction until confirmed by diagnosis.
+
+### Current authorization and queue
+- Diagnosis-only order: #8285637765. Map every producer/writer/replay/projection/reader/display/test consumer; establish actual event IDs, sequence and counts, zero/one/multiple behavior, read-only guarantees, Qwen/Legacy parity, and all subsequent assertions not reached. Recommend one coherent correction path set and regression matrix. No edits or tests.
+- Tag `rpg-shared-core-pm-ci-20270101-07` / run #53165949643 remain immutable. Do not rerun/retry, retag, dispatch, create another tag, alter the branch, or start package/artifact/QC actions under the diagnosis-only order.
+- Earlier failed tag -06/run #53155286294 also remain immutable. Accepted baseline branch remains pinned at `4fec072e6a7696074ccc14cc88c2d9d76919d95d`.
+- Implementation #8284560012, Engineering static PASS #8284735821 and PM exact-head preflight #8284872432 remain valid for SHA `7bdb384...` only; the failed workflow run is new execution evidence, not a reason to repeat Engineering review on the same source. Any correction child requires a new bounded order, fresh Engineering review and fresh PM exact-head preflight.
+- Issue #40 remains the sole active workstream. Issue #45 remains queued second and inactive. One Implementation owner only.
+- No fixed calendar deadline is recorded. Future implementation orders must include the rolling ~40 aggregate team-working-hour outlook.
+
