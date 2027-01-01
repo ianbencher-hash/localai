@@ -1554,3 +1554,110 @@ Owner's desired planning target for future bounded implementation packs is rough
 - PM preflight PASS and one annotated-tag authorization are recorded at Issue #40 comment [#8271817090](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8271817090). The Project Owner may create and push exactly tag `rpg-shared-core-pm-ci-20270101-02` at exact SHA a7c44, only after independently checking local tag absence. One push only; no workflow_dispatch, branch push, retag, rerun, replacement or second tag. PM must verify tag object/push event/exact run checkout, then audit parser/test/build/artifact and receipt/digests before QC consideration.
 - Integration limitation: Engineering explicitly accepted `PipelineRunner/run.ps1 -RunRpgTurnRequestPath` as a thin dispatcher for source PASS, not as integration-tested. Current cross-mode synthetic coverage injects StageInvoker. The controlled workflow does not execute the public wrapper with real `Invoke-PipelineDefinition` legacy model stages. Direct wrapper and real-stage execution remain a separate controlled integration requirement before Legacy production is described as integration-tested. The package-CI tag does not authorize that live integration run.
 - This decision authorizes no QC before PM artifact PASS, no installation/target modification, runtime start/stop, inference, campaign/RAG, benchmark, merge or release. The Owner's V0.1.6 target test remains separate. PR #47 remains OPEN/DRAFT/UNMERGED.
+
+## 36. PM continuity chat 23 — 2027-01-01 current gates, department ownership and mandatory Option C
+
+This section is the controlling PM-to-PM update for continuity chat 23. It supplements, rather than rewrites, the earlier durable history. Re-fetch live issue/branch/tag/run state before taking a new action; the chronology below is pinned to the exact records cited.
+
+### 36.1 Mandatory Option C handoff and approval authority
+
+**Option C is the required governance path for material source corrections and package acceptance. It is not optional, and no department may collapse, inherit or skip another department's gate.**
+
+The sequence is:
+
+1. **Project Manager commissions and scopes the work.** PM pins the starting branch/commit, issue, invariant, authorized paths, exclusions, required evidence, and explicit no-action boundaries. Where the defect is not yet understood, PM may commission an analysis-first phase. That phase is not implementation authority.
+2. **Implementation diagnoses, then implements only when separately authorized.** Implementation first maps the affected system and produces evidence. If the handoff says diagnosis-only, its return must contain no source edits. PM reviews that diagnosis and decides whether to issue a distinct correction order. Under a correction order, Implementation makes the bounded correction, normally as one coherent child commit, and returns the exact branch, SHA, parent, changed paths, comparisons, test evidence and limitations.
+3. **Independent Engineering reviews the exact candidate SHA.** Engineering must fetch and independently inspect that exact head and return an explicit **PASS** or **CHANGES REQUESTED**. A review of a parent, branch concept, patch summary or different SHA does not qualify. Engineering PASS is source-review approval only; it is not a Windows parser/test, package, target or runtime pass.
+4. **PM performs a fresh exact-head preflight after Engineering PASS.** PM independently checks the live branch head, exact parent/ancestry, full cumulative diff and path membership, workflow filters/guards, protected assets and whether the proposed controlled run is appropriate. Only PM can authorize the next controlled CI/package action. The authorization must name the exact tag/ref and SHA, permitted trigger, and single-run boundary. An Engineering PASS alone does not authorize a tag, workflow dispatch, run or package.
+5. **PM audits the exact CI execution and artifact.** Verify the tag object and target, push/dispatch event, workflow identity, exact checkout SHA, attempt, all job/step conclusions, Windows PowerShell 5.1 evidence, tests, package build, artifact ID, archive integrity, receipts, manifest entries, byte counts and hashes. A green badge or successful test subset is not a package pass. Preserve failed tags/runs/artifacts immutably; do not retarget or rerun.
+6. **Independent QC is commissioned only after PM package/artifact PASS.** QC reviews the exact immutable source/tag/run/artifact independently. It cannot be silently retargeted to a later candidate. Any material QC finding returns to PM for a new decision.
+7. **PM makes the final disposition after QC.** PM records ACCEPTED / CONDITIONAL / BLOCKED / REJECTED as supported by evidence, exact pins and residual limitations. Acceptance of source/package does not itself authorize target installation, runtime/inference qualification, campaign mutation, merge or release.
+
+**The handoff order is therefore: PM → Implementation → Engineering → PM → one PM-authorized controlled Windows CI/package gate → PM artifact audit → Independent QC → PM final disposition.** Where analysis-first diagnosis is required, it is an explicitly bounded preliminary Implementation return to PM before the correction part of this sequence begins.
+
+No approval propagates forward to a different SHA. No failed tag is retried or retargeted. No target operation is implied by source review, CI, artifact integrity or QC. Any new target installation/test/repair needs its own explicit Owner authorization and PM preflight. Keep the Option C sequence visible in every departmental handoff and project-status note.
+
+### 36.2 Department ownership for diagnosis-first work
+
+There is no need to invent or hire a separate “Diagnosis Department.”
+
+- **PM owns the diagnosis commission:** issue selection, priority, source pins, scope, constraints, requested evidence, acceptance of the diagnostic report, and the decision whether a correction is warranted.
+- **Implementation owns the system-first technical investigation:** source/version archaeology, producer/consumer and caller mapping, lifecycle/route analysis, competing hypotheses, and a proposed common enforcement boundary. When assigned diagnosis-only, Implementation must not edit source, tests, workflows, package files, target state or journals.
+- **PM owns the diagnosis decision and any subsequent correction order.** A diagnostic report is not permission to implement its recommendation.
+- **Engineering remains independent.** Do not use Engineering as the implementation team's substitute diagnostician or ask it to pre-approve an uncommitted design. Engineering's formal Option C review begins on the exact committed candidate. PM may separately request a narrowly stated consultative view, but that does not replace or consume the later exact-SHA review.
+
+This is a PM-directed preliminary phase, not a new department or a relaxation of Option C.
+
+### 36.3 Shared RPG core — current gate and exact failure record
+
+- Workstream: Issue #40, shared RPG core dual-mode vertical slice.
+- Candidate: `a7c44cb1e8724b7d77de6b008faa3baa32ff136d`, branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`; sole parent `dc876b8617016c2189a83931ae3869d90e272a5a`; Engineering-PASS ancestor `b98f9da4ac6b881af39be66bc762961814f37e16`.
+- Owner pushed the single PM-authorized annotated tag `rpg-shared-core-pm-ci-20270101-02`; tag object `3479316d0352991cc81b736aa4baa34e4330515f` points to exact a7c44.
+- Windows workflow run [#53082786071](https://github.com/ianbencher-hash/localai/actions/runs/53082786071) checked out the exact candidate. PowerShell 5.1 parser passed all 26 files; module RequiredPaths and legacy two-stage JSON checks passed; Qwen chat/persistence passed 225 assertions. The RPG synthetic suite failed at `Test-Qwen36RpgCampaign.ps1:248` with `Cannot bind argument to parameter 'Value' because it is null`, through `RpgTurnContract.ps1:39`, `RpgTurnContract.ps1:92`, and `Qwen36BaselineRpg.ps1:208`. Package/installer tests, package build and artifact upload were skipped. No artifact exists.
+- PM diagnosis: a legitimate zero-element recent-turn collection is likely emitted as no PowerShell function output and assigned as `$null`, then passed to a mandatory serializer parameter. The exact first failing operand is not uniquely identified by the log. This is a shared collection-shape contract failure candidate, not a model/runtime failure.
+- Controlling correction order: Issue #40 comment [#8272251412](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8272251412), with mandatory clarification [#8272335901](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8272335901). Both must be followed. This is not a request to patch line 39. Implementation must map the complete affected collection-valued lifecycle and all producers/readers/validators/helpers/accessors/callers/entry points/downstream consumers and recovery routes; distinguish zero/one/many, absent and explicit-null semantics; identify the common enforcement boundary; and correct all confirmed related failures in one coherent child commit.
+- The code correction remains bounded to the cumulative nine-path set in #8272251412: the original eight authorized shared-core paths plus `LocalAI/Launcher/Engine/RpgTurnContract.ps1`. Required next child is directly on a7c44, same branch; workflow guard must move to exactly four commits ahead/zero behind from b98 and exactly nine paths. If evidence requires any additional path, stop and seek revised PM authority.
+- Next gate: wait for Implementation's exact child SHA and complete route/call-site/test-to-route evidence; then fresh Engineering review; then PM preflight. Tag -02 and failed run #53082786071 remain immutable. No rerun/retag, artifact/QC, installation, runtime/inference, campaign/RAG, benchmark, merge or release is authorized.
+
+### 36.4 V0.1.6 KESTREL-02 — package accepted; target validation blocked
+
+**Source/package disposition remains ACCEPTED. Target validation is now BLOCKED. These are separate statuses.**
+
+Accepted immutable pins:
+- Source: `0242f556feb6b8332e940bb8cbba926288708d08`
+- Branch at source acceptance: `v016-kestrel-fixture-line-ending-20261231`
+- Tag: `v0.1.6-pm-ci-20270101-19`; annotated tag object `699e5fa3f2855ff339017e53b22e151f02729c53`
+- Windows run: [#53070264398](https://github.com/ianbencher-hash/localai/actions/runs/53070264398), push event, exact head, attempt 1, SUCCESS.
+- Artifact: [#18373506575](https://github.com/ianbencher-hash/localai/actions/runs/53070264398/artifacts/18373506575); inner package SHA-256 `164b49d87a7dd58417fb779452e12a40dcb6d922170649b6793440f1a70d4414`.
+- Windows parser, Kestrel provenance, 851 chat/persistence, 119 RPG, 664 isolated package assertions, package build and artifact upload passed. PM package/artifact audit passed; independent QC PASS is PR #47 comment [#8270396242](https://github.com/ianbencher-hash/localai/pull/47#issuecomment-8270396242). PM final source/package acceptance is Issue #45 comment [#8270512273](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8270512273).
+- Target installation was reported by the Owner; PM has not independently inspected target InstallId, transaction, installed hashes or console output. Existing bounded Owner authorization is Issue #45 comment [#8270716518](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8270716518). The Owner later reported installation and test pending in #8272336336.
+
+### 36.5 Owner's first target-test result — unresolved prior lease blocks before dispatch
+
+The Owner's first bounded test was stopped at the first ordinary chat attempt. Transcript supplied in continuity chat 23:
+
+- New conversation created: `dc965a1a14a94d248bdbd82c9bf87c3f`, Context 65,536, Status Active at creation.
+- Current request: `d7160c37471143eeb6b7c2b62c6b08`. It was rejected before generation dispatch; the prompt was not sent to inference.
+- Blocking prior request: `911f413bd7ce4892acd81b21b0615324`.
+- Prior ConversationId: `b1873b4f25db4176835b06c98f5abcf8`.
+- Prior OwnerPid: `14280`.
+- Prior LeaseId: `73dd75f8706b4ac5bfd8ace95a214e5c`.
+- Prior DispatchId: `c651178a532445f8b1271bfa6eacf8a3`.
+- Prior lease status: `OutcomeUnknown`; UpdatedAtUtc `2026-12-31T00:51:52.6276868Z`.
+- Exact recovery diagnostic: `Lease acquisition must precede RequestPrepared.`
+
+At accepted source 0242f55, the route is: new request → `Enter-Qwen36InteractiveLease` → abandoned prior lease detection → `Complete-Qwen36AbandonedLease` → `Get-Qwen36ConversationRequestRecoveryEvidence`. The shared evidence check compares the prior `InteractiveLeaseAcquired` and conversation `RequestPrepared` timestamps and throws when acquisition is not earlier. The new request admission catches this and returns `BlockedUnresolved`; its dispatch is refused. The current chat menu's option 3 exists, but the acknowledgement handler requires `RecoveryVerified=$true`. The observed failed recovery therefore does not prove that option 3 can complete acknowledgement.
+
+Provisional classification: a **candidate cross-version / legacy persisted-state recovery compatibility gap**, not yet a proven production writer defect or corrupt journal. The prior lease timestamp predates the Owner-reported installation of the accepted package, but this alone does not prove which source generated it. Raw target `active.json`, lease `events.jsonl`, and prior conversation metadata/journal have not been provided. Do not claim exact cross-journal event chronology or infer the producer version without that evidence.
+
+The Owner did not retry. No answer was generated for the current request. The remainder of the bounded ordinary-chat and disposable RPG checks was not run. Treat the target validation as BLOCKED at the lease-recovery stop condition, not as a model-quality failure, successful chat, successful recovery or complete quick-test pass. Preserve the install transaction/backups. No uninstall/rollback or target repair is authorized.
+
+### 36.6 Parallel diagnosis-only commission — Issue #45
+
+A bounded diagnosis-first task was recorded in Issue #45 comment [#8272608065](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8272608065). It runs in parallel with the shared RPG-core correction on Issue #40 but is a separate workstream, with separate source pins and no cross-scope edits.
+
+**Department assignment: Implementation Department.** PM owns the commission and accepts the report. There is no separate Diagnosis Department. This first return is explicitly diagnosis-only; no code edits, tests/workflow edits, target-state mutation, journal repair or runtime action.
+
+Required diagnostic return:
+
+1. Identify which source version actually wrote the persisted prior request and compare the relevant historical/current writers, without assuming the newly installed package created older state.
+2. Inventory every writer of `InteractiveLeaseAcquired`, `RequestPrepared`, `RequestPending`, dispatch/request-byte records, unknown-outcome records, archive files and timestamps in the relevant source generations.
+3. Define the cross-journal chronology contract. Determine which evidence is authoritative, how per-journal sequence numbers relate (or do not relate), whether wall-clock timestamps can tie/regress, and how older supported formats are expected to recover.
+4. Map all producers, readers, validators, helpers, accessors, callers and side effects across new-request admission, abandoned-owner recovery, saved-conversation open/send, unresolved-lease display, explicit menu option 3, active and historical acknowledgement, finalization/release, and RPG campaign linkage.
+5. Distinguish valid legacy record shapes, current-format records, malformed/contradictory evidence, and genuine persistence corruption. Preserve exact RequestId + ConversationId + LeaseId + DispatchId + payload identity. Never replay an unknown request or release a newer lease.
+6. Provide a source-version comparison, complete producer→consumer→route map, exact supporting file/line/event evidence, competing hypotheses and a regression-to-route matrix covering positive legacy/current acknowledgement and negative contradiction/missing/corrupt cases. Prove the new request remains rejected before dispatch where the prior lease cannot be safely reconciled.
+7. Identify the common enforcement boundary and proposed correction path/file scope, if a correction is warranted. Return the proposal to PM; do not begin the correction.
+
+Do not remove or relax the timestamp/order check merely to make the new request proceed. Do not infer missing events, synthesize an acknowledgement, normalize ambiguous evidence, mutate target journals, or modify Issue #40. PM will review the diagnostic return and then issue a separate exact correction order if justified. Only after a committed correction does the formal Option C exact-SHA Engineering gate begin.
+
+### 36.7 Project continuity and preserved boundaries
+
+- The realistic near-term RPG architecture remains one shared campaign/domain/event/projection/persistence/interaction contract with two alternative execution modes: a legacy multi-model pipeline and a Qwen3.6/RustingStrata single-model path. A mixed model pipeline is later aspirational work, not the current priority.
+- Player-defined New Game remains a separate increment after shared-core final disposition and is not implementation-authorized.
+- The project remains private/local-first and specialist-orchestration-oriented, not Qwen-only or RPG-only. Preserve quality, provenance, deterministic state validation and sequential correctness over latency.
+- Continue the existing information-distillation ruleset; inspect and preserve its semantic safeguards rather than inventing a replacement.
+- Target-machine assumptions remain HP OMEN 16-n0033dx, Ryzen 7 5800H, 16 GB RAM, mobile RX 6600M 8 GB (owner-reported ~110–115 W in this configuration). Preserve OMEN Gaming Hub. Do not touch `E:\RAG`, model/runtime files, Open WebUI, campaigns or benchmark queues without explicit authorization. Source/CI/package acceptance does not establish target state.
+- Prefer visible, logged BAT/CMD operations over raw PowerShell for Owner instructions; no silent windows, no unsupported target assumptions. The Owner prioritizes quality and reliability over speed.
+- PR #47 remains OPEN / DRAFT / UNMERGED. This is a documentation continuation only. No merge/release authority is granted.
+
+**Successor PM immediate priorities:** (1) wait for the Issue #40 one-child system-first batch return and run the exact Option C gates; (2) keep Issue #45's Implementation diagnosis-only investigation separate and review its full route map before deciding any correction; (3) do not ask the Owner to retry or repair the blocked target lease. Re-read the exact issue comments and refs above before authorizing any next operation.
