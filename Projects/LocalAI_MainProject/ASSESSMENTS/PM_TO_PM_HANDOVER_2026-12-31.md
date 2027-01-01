@@ -1486,3 +1486,38 @@ Owner's desired planning target for future bounded implementation packs is rough
 - The prior 64K Qwen success is Owner-reported evidence; the latest failure was the lease/recovery defect, not proof that 64K is unsupported or resource exhaustion. 64K settings are not currently requalified and 128K remains a separate target-specific qualification. Existing information-distillation rules are already part of project design and must be inspected/preserved, not replaced by a new compression proposal.
 - Preserve the OMEN Gaming Hub, model/runtime assets, benchmark queues and evidence, Open WebUI state, campaign data and `E:\RAG`. Source/CI/QC acceptance does not establish target-machine state.
 
+## 32. PM continuity chat 22 — Owner corrections, V0.1.6 target test authorization and shared-core batch order
+
+### Product-direction clarification
+
+- Realistic RPG execution target: legacy multi-model RPG mode where role specialization demonstrably improves quality, plus Qwen3.6/RustingStrata as an alternative single-model route. Both use the same shared RPG domain/campaign/event ledger/projection/persistence/retrieval/interaction contract.
+- The aspirational ideal could be one pipeline combining selected legacy and Qwen models. This is explicitly later work and has **no current priority**; do not treat it as the next architecture requirement.
+- Overall LocalAI remains an integrated private/local-first specialist-orchestration system, not an RPG-only product or Qwen-only demo.
+
+### New Game and cross-cutting design requirements re-read
+
+- Issue #40 still contains the New Game design basis: generic player identity and fresh transcript; player-defined setting/premise/tone/GM boundaries, character and starting situation, loadout/equipment/inventory and applicable resources, companions, starting relationships and per-character knowledge; user review/edit followed by explicit confirmation before initial canonical setup events. Dalen remains the compatibility fixture, not a global default. Omitted or disputed facts remain Unknown/Disputed; the model must not silently invent/canonize starting state. PM disposition #8256435509 keeps this as the next standalone increment after shared-core final disposition, outside the Jan 2 baseline, and not yet implementation-authorized.
+- Additional durable Design/Owner requirements re-confirmed: authoritative RPG ledgers must live in predictable, human-locatable UTF-8 JSON/JSONL/Markdown paths, remain manually inspectable/editable, have README/schema/repair guidance, backups, auditable manual corrections and deterministic projection rebuild; malformed optional proposals preserve last-known-good state. Source: Issue #37 comment #8207552632 and Issue #40 comment #8213471146.
+- Every RPG turn must show stage transitions (preparing, prefill, generation, validation, saving), advancing elapsed time and real telemetry only; never fabricate percent/ETA or display private reasoning. Short ordinary RPG turn must stay below 20 minutes on exact OMEN. Source: Issue #40 comment #8226034777.
+- Saved-campaign context-profile changes require explicit user-selected rebind, exact live model/runtime/context verification, linked campaign/conversation transaction or journal event, full retained-history budget preflight, no auto-truncation, and rollback/recovery. The current strict mismatch block remains until a future separately implemented rebind. Source: Issue #40 comment #8229375160.
+- Player-led New Game field list and the above design requirements must be carried into its later standalone work package; do not fold them into the current shared-core correction.
+
+### Qwen 64K historical runtime evidence located
+
+- Library record surfaced as `Pasted markdown(6).md`, a Markdown rendering of runtime state JSON for RunId `20261230_192600_057_04682067`; the raw original JSON and a post-stop update were not located in the current Library search.
+- The record identifies Qwen3.6-35B-A3B-UD-Q2_K_XL, model SHA-256 `96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7`, RustingStrata 1.8.9 Vulkan, executable SHA-256 `a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6`, `--ctx 65536`, four threads, one slot, `127.0.0.1:8081`, Jinja disabled, and live API `n_ctx=65536` with verified API props and health `ok`.
+- The captured state is `Status=Running`, `ContextProfileStatus=VeryDeepExperimental`, `ContextQualificationStatus=TargetQualificationRequired`, and has no stop timestamp; this capture alone does not establish the full runtime duration or end-state. The Project Owner reports that this configuration worked for approximately 24 hours before the later lease/recovery update. Preserve that as Owner-reported operational evidence; do not reclassify the current issue as unsupported 64K or resource exhaustion. Retrieve the original JSON/post-stop evidence when available.
+
+### V0.1.6 Owner-authorized target test
+
+- Owner has explicitly authorized installation and a quick real-use test of exact package source `0242f556feb6b8332e940bb8cbba926288708d08`, tag `v0.1.6-pm-ci-20270101-19`, artifact #18373506575. PM authorization and boundaries are recorded at Issue #45 comment 8270716518.
+- Owner operates the bundled `Install-BaselineDemo.bat` on the existing `C:\LocalAI` workspace. The installer itself performs package identity, path/reparse, six support/evidence and eight payload hash/allowlist/required-path checks, then records backups and transaction under `Tools\RpgResponseBudgetV016`. It does not start/stop a runtime or touch Open WebUI/RAG.
+- After installation: short two-turn chat and disposable RPG save/reopen/continue check on the existing Qwen3.6/RustingStrata 1.8.9 path, preferably using the already-used 65,536 context without changing launch/sampler settings. No existing-campaign mutation, forced crash/kill injection, stress/benchmark run, retry of ambiguous outcome, model/runtime upgrade, RAG, OMEN tuning, merge or release. Capture InstallId, transaction path, console output and test observations.
+
+### Parallel next implementation workstream
+
+- PM selects the shared RPG core dual-mode vertical slice as the next implementation priority while the Owner tests V0.1.6, aiming for a stable integrated demonstrator within ~18 working hours; the possible near-week extension is contingency, not scope permission.
+- Exact source candidate `b98f9da4ac6b881af39be66bc762961814f37e16` has Engineering PASS #8256023518; controlled workflow child `b84c7c7e4055907740e10ec390a98e5c1d4c1e56` has Engineering PASS #8256539472 but its tag -01 Windows run #52988323239 failed at PowerShell 5.1 parsing before tests/package. Shared-core branch remains at b98; failed tag -01 remains immutable.
+- PM issued a replacement batch correction order at Issue #40 comment 8270716968. It requires complete producer/consumer and parser/package-path analysis before edits, one coherent bounded child batch from exact b84, full route/test matrix and a fresh Engineering review. No series of one-line fixes for the same failure. New Game, mixed legacy+Qwen orchestration and other future features stay deferred.
+- Delivery sequence after Implementation: Engineering exact-head review → PM preflight → one authorized CI/package run → PM artifact audit → independent QC → PM final disposition. No target install or runtime for the shared-core work without a separate order.
+
