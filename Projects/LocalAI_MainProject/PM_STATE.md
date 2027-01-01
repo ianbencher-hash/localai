@@ -11,11 +11,11 @@
 
 ## 0. Active PM-to-PM handover — 2027-01-01, continuity chat 26
 
-**Live documentation update:** Issue #40 workflow-only correction delivered and PM delivery verification completed; independent Engineering review requested in comment [#8283259250](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283259250). Re-fetch all live refs before acting. This section supersedes the older #40 Stage 1 wording immediately below where they conflict.
+**Live documentation update:** Issue #40 workflow-only correction received independent Engineering PASS and fresh PM formal exact-head preflight PASS in comment [#8283473646](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283473646). Re-fetch all live refs before acting. This section supersedes the older #40 Stage 1 wording immediately below where they conflict.
 
 ### Current queue
 
-**Issue #40 remains the sole active workstream. Source/test Engineering PASS is recorded for `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`. The workflow-only correction is now delivered at `d38aefbe25716c4acb172a887685671038ae4e20`; PM delivery checks confirm its exact scope and 13-commit cumulative boundary. Independent Engineering review is pending. Issue #45 remains second and inactive. There is one Implementation owner; do not run parallel assignments.**
+**Issue #40 remains the sole active workstream. Source/test Engineering PASS is recorded for `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`; workflow-child Engineering PASS #8283324448 and PM formal exact-head preflight PASS #8283473646 are recorded for exact SHA `d38aefbe25716c4acb172a887685671038ae4e20`. The implementation → Engineering → PM preflight gates are complete. The next possible step is a separate exact-SHA PM CI/tag authorization, not automatic execution. Issue #45 remains second and inactive. There is one Implementation owner; do not run parallel assignments.**
 
 #### Issue #40 — implementation delivered; two-commit deviation accepted for review only
 
@@ -31,7 +31,9 @@
 - **Current authorized correction:** same branch, exact parent `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`, exactly one permitted path `.github/workflows/test-baseline-qwen-chat-rpg.yml`. Change only `ahead_by` expectation 10 → 13 and its diagnostic “ten-commit” → “thirteen-commit”; retain `behind_by -eq 0`, source ancestor, exact nine-path allowlist, all baseline/protected-payload/package-only checks and other workflow behavior.
 - **Workflow correction delivered / PM verification:** exact branch head `d38aefbe25716c4acb172a887685671038ae4e20`, sole parent `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`; exact one-file direct compare (1 ahead / 0 behind; workflow only; +2/-2); cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16` is 13 ahead / 0 behind across exactly the same nine-path allowlist. The full commit diff contains only the authorized `ahead_by` 10 → 13 and diagnostic ten-commit → thirteen-commit substitutions.
 - Seven protected Qwen payload blobs remain byte-identical to the approved ancestor; accepted baseline branch remains pinned to `4fec072e6a7696074ccc14cc88c2d9d76919d95d`. Exact-SHA Actions query returned zero runs and combined status has no checks. Remote tag `rpg-shared-core-pm-ci-20270101-06` is absent; local tag state remains unknown. Tag `-05` and failed run #53142943055 remain immutable.
-- **Engineering handoff:** [#8283259250](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283259250). Await independent review of exact SHA `d38aefbe25716c4acb172a887685671038ae4e20`; after the Engineering disposition, perform a fresh PM exact-head preflight. No CI/tag/package/artifact/QC/merge/release/target action is authorized.
+- **Independent workflow Engineering PASS:** [#8283324448](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283324448), static workflow review only; no YAML/PowerShell parsing, tests or CI execution.
+- **PM formal exact-head preflight PASS:** [#8283473646](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283473646). Fresh branch read-back equals `d38aefbe25716c4acb172a887685671038ae4e20`; raw commit metadata confirms sole parent `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`; direct compare 1/0/1 and workflow-only (+2/-2); cumulative compare 13/0/13 with exact nine paths. Candidate workflow blob `dd28997565b2f0dcd9a143645007c9cd50f4f2ae` reverses to parent blob `5fe36e61752ecd24e989c757d90461a71262c13a` byte-for-byte after reversing only the two authorized substitutions. Seven protected Qwen payloads match the fixed ancestor; accepted baseline branch remains pinned to `4fec072e6a7696074ccc14cc88c2d9d76919d95d`.
+- Exact-SHA all-event Actions query: 0 runs; combined status: no checks. Remote proposed tag `rpg-shared-core-pm-ci-20270101-06` is absent; local tag state unknown. Failed tag `-05` and run #53142943055 remain immutable.
 
 The correction order required one normal child commit. Implementation instead delivered two normal linear commits. PM accepts this as a **bounded process deviation for Engineering review only**, not literal compliance and not functional acceptance. Commit 1 is the commissioned correction. Commit 2 changes only the already-permitted `RpgCampaignCore.ps1` path, restoring incidental variable names without altering the new resolver; the test file is unchanged from commit 1. Both commits remain intact. No amend/rebase/force-push/history rewrite is authorized or needed.
 
@@ -45,7 +47,7 @@ PM's static source review found the intended invariant is applied at proposal va
 
 **Validation boundary:** Implementation reports no `powershell.exe` or `pwsh` in its environment. Windows PowerShell 5.1 parsing and tests were not executed. Static checks are not runtime/test evidence.
 
-**Next gate:** independent Engineering review of exact workflow child SHA `d38aefbe25716c4acb172a887685671038ae4e20`, then fresh PM exact-head preflight. The earlier source/test review remains static-only and does not establish Windows PowerShell test execution. No CI/tag/package/artifact/QC/merge/release/target/runtime action is authorized. Failed tag `rpg-shared-core-pm-ci-20270101-05` and run #53142943055 remain immutable.
+**Next gate:** a separate PM CI/tag authorization for exact SHA `d38aefbe25716c4acb172a887685671038ae4e20`. This PM preflight does not authorize a tag or CI operation. Before any proposed tag push, the project owner must verify `rpg-shared-core-pm-ci-20270101-06` is absent locally as well as remotely; local state cannot be inferred from GitHub. No workflow/YAML parsing, PowerShell parsing, tests or CI execution has occurred. No package, artifact, QC, merge, release or target/runtime action is authorized. Failed tag `rpg-shared-core-pm-ci-20270101-05` and run #53142943055 remain immutable.
 
 #### Issue #45 — diagnosis accepted; queued second, not authorized
 
@@ -61,7 +63,7 @@ Reserved future paths (not yet authorized):
 2. `Tests/Baseline/Test-Qwen36ChatPersistence.ps1`
 3. `Tests/Baseline/Test-Qwen36RpgCampaign.ps1`
 
-Do not activate #45 until #40 completes Engineering review and fresh PM exact-head preflight. One Implementation owner only.
+Do not activate #45 until #40 clears its remaining separately authorized CI/package, PM artifact-audit and independent QC gates, and PM explicitly advances the queue. One Implementation owner only.
 
 ### Continuity/history note for the next PM
 
@@ -76,6 +78,8 @@ Read this current section first, then verify live main, issue branch heads, tags
 - #8282153844 bounded source/test correction order.
 - #8282756195 workflow-count blocker and exact workflow-only correction order.
 - #8283259250 verified workflow-child handoff to independent Engineering review.
+- #8283324448 independent Engineering PASS for exact workflow-child SHA `d38aefbe25716c4acb172a887685671038ae4e20`.
+- #8283473646 fresh PM formal exact-head preflight PASS; CI/tag authorization remains a separate gate.
 - #8282408586 implementation handoff with the two-commit deviation.
 - #8282544052 PM disposition and exact Engineering handoff.
 
