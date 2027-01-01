@@ -607,20 +607,55 @@ try {
     $script:consoleInputQueue.Enqueue('0')
     Invoke-Qwen36RpgCampaignConsole -CampaignId $consoleCampaign.Metadata.CampaignId -StatePath 'synthetic-runtime.json' -Runtime ([pscustomobject]@{ContextTokens=16384;ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'}) -BasePath $root
     Assert-True ($script:consoleTurnInputs.Count -eq 2) 'The active-prompt 0 alias returns without dispatching another turn.'
-    # The real Chat recovery display is consumed directly by the RPG controls route.
-    # Busy has no identity and must remain non-acknowledgeable.
-    $originalAbandonedLeaseRecovery=(Get-Item Function:\Recover-Qwen36AbandonedInteractiveLease).ScriptBlock
-    $freeRoot=''
+    # Exercise the production lease recovery -> Chat display -> RPG controls seam.
+    # Busy is backed by a distinct child process which actually owns the named mutex.
+    $busyRoot=Join-Path $env:TEMP ('LocalAI-Baseline-RPG-Busy-'+[Guid]::NewGuid().ToString('N'))
+    $busyHolderScript=Join-Path $busyRoot 'Hold-RpgIntegrationMutex.ps1'
+    $busyReadyPath=Join-Path $busyRoot 'mutex-ready.json'
+    $busyReleasePath=Join-Path $busyRoot 'release-mutex.signal'
+    $busyStdoutPath=Join-Path $busyRoot 'holder.stdout.txt'
+    $busyStderrPath=Join-Path $busyRoot 'holder.stderr.txt'
+    $busyProcess=$null
+    $freeRoot=Join-Path $env:TEMP ('LocalAI-Baseline-RPG-Free-'+[Guid]::NewGuid().ToString('N'))
     try{
-        Set-Item -Path Function:\Recover-Qwen36AbandonedInteractiveLease -Value {
-            param([string]$BasePath='')
-            return [pscustomobject]@{Status='Busy';RecoveryPhase='Busy';RecoveryVerified=$false;Reason='Synthetic participating client holds the mutex.'}
-        }
+        New-Item -ItemType Directory -Path $busyRoot -Force|Out-Null
+        $busyHolderBody=@'
+param([string]$BasePath,[string]$RepoRoot,[string]$ReadyPath,[string]$ReleasePath)
+$ErrorActionPreference='Stop'
+$moduleRoot=Join-Path $RepoRoot 'LocalAI\Launcher\Modules\Qwen35Inference'
+. (Join-Path $moduleRoot 'Qwen36BaselineConversationStore.ps1')
+. (Join-Path $moduleRoot 'Qwen36BaselineInteractiveLease.ps1')
+$paths=Get-Qwen36LeasePaths -BasePath $BasePath
+$mutex=[System.Threading.Mutex]::new($false,$paths.MutexName)
+$owns=$false
+try{
+    try{$owns=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$owns=$true}
+    if(-not $owns){throw 'Busy fixture child could not acquire the production Qwen generation mutex.'}
+    [ordered]@{Ready=$true;ProcessId=$PID;MutexName=$paths.MutexName}|ConvertTo-Json -Compress|Set-Content -LiteralPath $ReadyPath -Encoding UTF8
+    while(-not (Test-Path -LiteralPath $ReleasePath -PathType Leaf)){Start-Sleep -Milliseconds 25}
+}finally{
+    if($owns){try{$mutex.ReleaseMutex()}catch{}}
+    $mutex.Dispose()
+}
+'@
+        [System.IO.File]::WriteAllText($busyHolderScript,$busyHolderBody,(New-Object System.Text.UTF8Encoding($false)))
+        $busyArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$busyHolderScript,'-BasePath',$root,'-RepoRoot',$repoRoot,'-ReadyPath',$busyReadyPath,'-ReleasePath',$busyReleasePath)
+        $busyProcess=Start-Process -FilePath $powerShellExe -ArgumentList $busyArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $busyStdoutPath -RedirectStandardError $busyStderrPath
+        $busyDeadline=[DateTime]::UtcNow.AddSeconds(15)
+        while(-not(Test-Path -LiteralPath $busyReadyPath -PathType Leaf) -and -not $busyProcess.HasExited -and [DateTime]::UtcNow -lt $busyDeadline){Start-Sleep -Milliseconds 50}
+        Assert-True ((Test-Path -LiteralPath $busyReadyPath -PathType Leaf) -and -not $busyProcess.HasExited) 'Separate process acquired the actual named Qwen mutex before production Busy recovery is observed.'
+        $busyReady=Get-Content -LiteralPath $busyReadyPath -Raw -Encoding UTF8|ConvertFrom-Json
+        Assert-True ([int]$busyReady.ProcessId -eq $busyProcess.Id -and [string]$busyReady.MutexName -ceq (Get-Qwen36LeasePaths -BasePath $root).MutexName) 'Busy holder signal identifies the exact live process and production mutex.'
+        $busyRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+        Assert-True ([string]$busyRecovery.Status -ceq 'Busy' -and [string]$busyRecovery.RecoveryPhase -ceq 'Busy' -and
+            $null -eq $busyRecovery.PSObject.Properties['PreviousLease'] -and
+            $null -eq $busyRecovery.PSObject.Properties['RequestId'] -and
+            $null -eq $busyRecovery.PSObject.Properties['ConversationId']) 'Real Recover-Qwen36AbandonedInteractiveLease returns Busy without reading or inventing lease identity.'
         $busyDisplay=Get-Qwen36UnresolvedLeaseDisplay -BasePath $root
         Assert-True ($null -ne $busyDisplay -and [string]$busyDisplay.Status -ceq 'Busy' -and
             $busyDisplay.IdentityAvailable -eq $false -and
             $null -eq $busyDisplay.PSObject.Properties['RequestId'] -and
-            $null -eq $busyDisplay.PSObject.Properties['ConversationId']) 'Chat exposes Busy as identity-unavailable, with no fabricated request or conversation identity.'
+            $null -eq $busyDisplay.PSObject.Properties['ConversationId']) 'Production Chat display preserves Busy as identity-unavailable.'
         $script:consoleInputQueue=New-Object System.Collections.Queue
         $script:consoleInputQueue.Enqueue('4')
         $script:consoleInputQueue.Enqueue('0')
@@ -628,22 +663,27 @@ try {
         $script:consoleDisplayLines.Clear()
         $script:resolveCallCount=0
         $busyControlResult=Invoke-Qwen36RpgCampaignControls -CampaignId $consoleCampaign.Metadata.CampaignId -BasePath $root
-        Assert-True ($busyControlResult -ceq 'Back' -and $script:resolveCallCount -eq 0) 'RPG controls accept the actual Chat Busy display without calling the no-retry resolver.'
-        Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -like '*RequestId*' -or $_ -like 'Type exactly:*'}).Count -eq 0) 'Busy RPG controls do not prompt for request identity or acknowledgement phrase.'
-        Assert-True (@($script:consoleDisplayLines|Where-Object{$_ -like '*busy*' -or $_ -like '*identity*'}).Count -gt 0) 'Busy RPG controls state that identity is unavailable.'
-
-        # Free is returned by the Chat display as no unresolved lease, after the
-        # mutex-reacquiring stale-request classifier. RPG must not infer an identity.
-        Set-Item -Path Function:\Recover-Qwen36AbandonedInteractiveLease -Value {
-            param([string]$BasePath='')
-            return [pscustomobject]@{Status='Free';RecoveryPhase='Free';RecoveryVerified=$true;Recovered=$false}
+        Assert-True ($busyControlResult -ceq 'Back' -and $script:resolveCallCount -eq 0) 'Production RPG controls consume the real Chat Busy result and do not call the no-retry resolver.'
+        Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -like '*RequestId*' -or $_ -like 'Type exactly:*'}).Count -eq 0) 'Real Busy recovery never prompts for unavailable request identity or acknowledgement.'
+        Assert-True (@($script:consoleDisplayLines|Where-Object{$_ -like '*busy*' -or $_ -like '*identity*'}).Count -gt 0) 'RPG controls explain that Busy lease identity is unavailable.'
+    }finally{
+        if($null -ne $busyProcess -and -not $busyProcess.HasExited){
+            [System.IO.File]::WriteAllText($busyReleasePath,'release',(New-Object System.Text.UTF8Encoding($false)))
+            if(-not $busyProcess.WaitForExit(15000)){try{$busyProcess.Kill()}catch{};throw 'Busy mutex-holder process did not release its test mutex.'}
         }
-        $freeRoot=Join-Path $env:TEMP ('LocalAI-Baseline-RPG-Free-'+[Guid]::NewGuid().ToString('N'))
+        if(Test-Path -LiteralPath $busyRoot -PathType Container){Remove-Item -LiteralPath $busyRoot -Recurse -Force -ErrorAction SilentlyContinue}
+    }
+
+    # Free follows the production recovery and mutex-reacquiring stale classifier.
+    # It is not a synthetic Free result injected into the Chat or RPG functions.
+    try{
         New-Item -ItemType Directory -Path $freeRoot -Force|Out-Null
         $freeConversation=New-Qwen36Conversation -BasePath $freeRoot -ContextTokens 16384
         $freeCampaign=New-Qwen36RpgCampaign -CampaignName 'Free lane UI fixture' -ConversationId $freeConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $freeRoot
         $freeDisplay=Get-Qwen36UnresolvedLeaseDisplay -BasePath $freeRoot
-        Assert-True ($null -eq $freeDisplay) 'Chat exposes Free as no unresolved lease without a later unlocked active.json snapshot.'
+        Assert-True ($null -eq $freeDisplay) 'Production Chat display runs the real Free recovery and returns no unresolved lease.'
+        $freeActive=Get-Qwen36LeaseActive -BasePath $freeRoot
+        Assert-True ([string]$freeActive.Status -ceq 'Free') 'Production Free recovery leaves the global lane in its lock-consistent Free state.'
         $script:consoleInputQueue=New-Object System.Collections.Queue
         $script:consoleInputQueue.Enqueue('4')
         $script:consoleInputQueue.Enqueue('0')
@@ -651,11 +691,10 @@ try {
         $script:consoleDisplayLines.Clear()
         $script:resolveCallCount=0
         $freeControlResult=Invoke-Qwen36RpgCampaignControls -CampaignId $freeCampaign.Metadata.CampaignId -BasePath $freeRoot
-        Assert-True ($freeControlResult -ceq 'Back' -and $script:resolveCallCount -eq 0) 'RPG controls treat Free as clear and do not enter no-retry recovery.'
-        Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -like 'Type exactly:*' -or $_ -like '*RequestId*'}).Count -eq 0) 'Free RPG controls do not solicit an acknowledgement or identity.'
+        Assert-True ($freeControlResult -ceq 'Back' -and $script:resolveCallCount -eq 0) 'Production RPG controls treat real Free recovery as clear and do not enter no-retry acknowledgement.'
+        Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -like 'Type exactly:*' -or $_ -like '*RequestId*'}).Count -eq 0) 'Real Free recovery does not solicit an acknowledgement or identity.'
     }finally{
-        Set-Item -Path Function:\Recover-Qwen36AbandonedInteractiveLease -Value $originalAbandonedLeaseRecovery
-        if(-not [string]::IsNullOrWhiteSpace($freeRoot) -and (Test-Path -LiteralPath $freeRoot -PathType Container)){Remove-Item -LiteralPath $freeRoot -Recurse -Force -ErrorAction SilentlyContinue}
+        if(Test-Path -LiteralPath $freeRoot -PathType Container){Remove-Item -LiteralPath $freeRoot -Recurse -Force -ErrorAction SilentlyContinue}
     }
 
     Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
