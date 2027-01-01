@@ -1895,3 +1895,48 @@ This is a new one-file follow-up child order; 8c28e4c and its ancestry remain im
 After the test-only child returns, PM verifies its exact parent and one-file direct compare, including that both production module blobs are unchanged. PM then requests a fresh independent Engineering review of the exact follow-up SHA. After Engineering PASS, PM performs a fresh formal exact-head preflight before considering any separately authorized CI/package action.
 
 Issue #45 remains separate from Issue #40. The accepted v0.1.6 source/package tag, run and artifact remain immutable; this source correction does not establish target validation or authorize a target retry. PR #47 remains OPEN / DRAFT / UNMERGED.
+
+## 41. Continuity chat 25 — Issue #45 test-only child verified; Engineering review commissioned
+
+### 41.1 Exact candidate and Git provenance
+
+Implementation returned the test-only fixture correction in Issue #45 comment [#8273772309](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8273772309).
+
+**Candidate:** `9ce7c3a1f5569dc71f95ff720f7eff7b095729da`  
+**Branch:** `v016-lease-legacy-admission-compat-2027-01-01`  
+**Sole parent:** `8c28e4c4208ba11b03d84cd133394af98e450687`
+
+PM independently verified:
+- Live branch ref points to exact candidate.
+- Raw Git commit object has exactly one parent: exact 8c28e4c.
+- Direct compare is exactly 1 ahead / 0 behind / 1 commit, with only `Tests/Baseline/Test-Qwen36ChatPersistence.ps1` changed.
+- Patch is limited to the fixture timestamp assignment and chronology assertions (21 additions / 6 deletions).
+- Production module blobs match the parent byte-for-byte:
+  - `Qwen36BaselineInteractiveLease.ps1`: `3960228d72ea2bcfbe68473e4dcb769f84100956`
+  - `Qwen36BaselineChat.ps1`: `4a8b50bb732d02245b77fc7e6b788897aff41a8f`
+- Combined status entries: 0. Push workflow runs: 0. Pull-request workflow runs: 0.
+- PR #47 remains OPEN / DRAFT / UNMERGED.
+
+### 41.2 Fixture correction source review
+
+The legacy helper writes Prepared and Pending, then sets active AcquiredAtUtc from UtcNow, persists active state, then writes the acquisition event. The assertions parse each timestamp using invariant culture and round-trip styles, convert to UTC, and require:
+
+`Prepared < Pending < Active.AcquiredAtUtc <= AcquisitionEvent.AtUtc`.
+
+The markerless and marked lease-first branches retain their previous `UtcNow.AddSeconds(-1)` generation. Both now assert:
+
+`Active.AcquiredAtUtc <= AcquisitionEvent.AtUtc < Prepared < Pending`.
+
+The marker-bearing assertion still requires the marker in both active state and acquisition event. No production source was changed.
+
+### 41.3 Evidence limits
+
+The parser and persistence tests remain **authored, not executed** because PowerShell and .NET were unavailable in the implementation environment. No parser pass or test pass is claimed. Static source inspection and the GitHub diff are not execution evidence.
+
+### 41.4 PM scope gate and Engineering commission
+
+PM's exact identity/scope verification is **PASS**. PM posted the exact-head commission in Issue #45 comment [#8273796524](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8273796524), requesting a fresh independent Engineering review of exact `9ce7c3a1f5569dc71f95ff720f7eff7b095729da`, not its parent or any earlier SHA. The review is to cover the full inherited production correction plus the test-only chronology fix, exact scope, fixture order and evidence distinctions.
+
+This is only the identity/scope gate needed to establish the review target. It is not formal PM acceptance, a PowerShell/test PASS, CI authorization, or target qualification. After Engineering PASS, PM must perform a fresh formal exact-head preflight before considering any separate CI/package action.
+
+No CI, workflow dispatch, tag, rerun, package/artifact, QC, installation, target journal access/repair/acknowledgement, runtime/inference, campaign, RAG, benchmark, merge or release is authorized. No target state was accessed or changed. Issue #40 remains separate. The accepted v0.1.6 tag/run/artifact remain immutable.
