@@ -1009,3 +1009,21 @@ PM remotely checked that tag `rpg-shared-core-pm-ci-20270101-08` is absent. **Co
 The one push-triggered workflow run is authorized for its current workflow steps only: exact checkout; Windows PowerShell 5.1 parser/source/module/pipeline checks; Qwen chat/persistence and RPG campaign/cross-mode tests including all new Session Journal and later regression assertions; disposable installer install/rollback tests; baseline demo kit package build; ZIP and external SHA-256 receipt artifact upload; existing source-boundary checks. The workflow is triggered by the matching rpg-shared-core-pm-ci-* tag push. workflow_dispatch is not authorized.
 
 On failure, preserve the tag/run/logs/partial artifacts and stop for PM audit/new diagnosis order; no rerun, retry, alternate tag or second run. On success, stop at artifact availability for PM ZIP/receipt audit; independent QC is separate. No merge, release, target installation/runtime, campaign, RAG or benchmark authority transfers. Failed tags -06/-07 and runs #53155286294/#53165949643 remain immutable. Issue #45 remains queued second and inactive; keep one Implementation owner.
+
+
+## 26. Current Option C gate — Issue #40 CI/package passed; PM artifact audit PASS (2027-01-01)
+
+Canonical PM audit and QC handoff: [Issue #40 comment #8286654228](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8286654228), recorded in `Projects/LocalAI_MainProject/PM_STATE.md` section 32. This supersedes section 25's pending-run wording.
+
+The exact authorized tag `rpg-shared-core-pm-ci-20270101-08` (annotated object `460db352b905beeaa5e2b933711e789e388efe55`) targets approved source `c030cbc60c2db2841c6e54a58b6ba2161218524b`. Its one push-triggered workflow run #53170592830, attempt 1, completed success. Every job step passed: Windows PowerShell 5.1 parser/source/module/pipeline checks; Qwen chat/persistence 225 assertions; RPG campaign 135 assertions; cross-mode 476 assertions including Session Journal/later regressions; installer/rollback 813 assertions; package build/upload; PM101 nine-path source boundary; and PR8-parent source boundary.
+
+GitHub artifact `Baseline_Qwen_RPG_Demo_Kit_v0.1.3`, ID `18413542624`, is attached to that run. PM downloaded it and verified:
+- Outer artifact archive: 140,101 bytes, SHA-256 `3946967e35740c3096b3ad1d822de9df76cba8f2775bc02fc4862b60b93e5010`, matching GitHub's artifact digest.
+- Package ID/version: `LOCALAI_BASELINE_QWEN_RPG_DEMO` / `0.1.3`.
+- Manifest and external receipt source commit both equal `c030cbc60c2db2841c6e54a58b6ba2161218524b`.
+- Inner package ZIP: 137,629 bytes, SHA-256 `961723fb09a63b0239e4709786c15661f56a4953eb44bd5cdc3a84e6d1c9f33a`, matching both receipt fields.
+- All 12 payload files and one support file match the receipt's byte counts and SHA-256 values; manifest inventories match the receipt and root installer/rollback/docs/manifest files are present.
+
+**PM artifact/receipt audit: PASS. Next gate is independent QC** against exact source SHA, tag, run, artifact ID and package SHA-256 above. QC should inspect source/workflow evidence and the package/receipt independently, report PASS/BLOCKED with exact evidence, and must not rerun CI or alter the candidate.
+
+No target installation, live runtime/inference, campaign, RAG, benchmark, merge or release is authorized. Issue #45 remains queued second and inactive. Retain one Implementation owner.
