@@ -968,3 +968,17 @@ Tag `rpg-shared-core-pm-ci-20270101-07` (object `ec98e892a3835d40783b86daec40114
 PM's initial source hypothesis is a stale test cardinality expectation: the Qwen campaign appears to accumulate one original confirmed proposal plus three unresolved-thread lifecycle commits before the journal assertion, but the actual run did not print the event list/count. Implementation must verify the complete event stream and producer-to-reader contract before proposing a correction. This is diagnosis only. No edits, tests, CI, retry/rerun, tag/branch change, package, artifact, QC, merge, release, target/runtime, campaign, RAG or benchmark action is authorized.
 
 Any corrective child requires a new bounded batch order, independent Engineering review of its exact SHA and a fresh PM preflight before any separately authorized CI attempt. Issue #45 remains queued and inactive. Retain one Implementation owner. No fixed calendar deadline is recorded; future implementation orders retain the rolling ~40 aggregate team-working-hour outlook.
+
+## 23. Current Option C gate — Issue #40 Session Journal correction order (2027-01-01)
+
+Canonical live state is in `Projects/LocalAI_MainProject/PM_STATE.md`, section 29, and Issue #40 PM order [#8285931922](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8285931922). This supersedes section 22's diagnosis-only stop for the bounded implementation task only.
+
+PM accepted diagnosis #8285870002: the line-999 Session Journal test expects one committed proposal, while the fixture statically derives four committed proposals and 13 complete campaign events. Those are source-derived expectations, not observed runtime counts. The reader contract remains the complete event ledger in sequence order; no reader defect is established.
+
+Implementation is authorized for exactly one normal child of `7bdb384ea371ece83f4688229064384b3ed9afa2`, touching exactly:
+- `Tests/Baseline/Test-LocalAIRpgCrossMode.ps1`: complete ordered ledger comparison; exact per-ID four-commit checks for Qwen and independent Legacy IDs; zero/one/multiple cardinality; byte-identical before/after snapshots proving read-only behavior; preserve later tests.
+- `.github/workflows/test-baseline-qwen-chat-rpg.yml`: shared tag guard 14 → 15 and diagnostic fourteen-commit → fifteen-commit only.
+
+Cumulative compare must remain exactly the original nine paths, 15 commits ahead/0 behind. Seven protected payloads and accepted baseline pin stay unchanged. No production code or UI change. Implementation delivery is static evidence only, no tests or CI. New exact SHA then requires independent Engineering and fresh PM preflight. No tag/CI authority exists.
+
+Tag -07 and failed run #53165949643 remain immutable; -06/run #53155286294 also remain immutable. Issue #45 stays queued/inactive, one Implementation owner only. No fixed calendar deadline; retain the rolling ~40 aggregate team-working-hour outlook in future implementation orders.
