@@ -9,6 +9,73 @@
 > **New-session instruction:** Read this file from the live `main` branch before proposing or executing LocalAI work. Then verify the current `main` SHA, relevant branch heads, PR status/comments, and any newer user decisions. Do not treat this dated snapshot as proof of target-machine state. Update this file whenever a PM response or decision changes project scope, status, authorization, evidence, risks, or next action.
 
 
+## 0. Active PM-to-PM handover — 2027-01-01, continuity chat 26
+
+**Live documentation update:** Issue #40 implementation handoff received; PM disposition recorded. Re-fetch all live refs before acting. This section supersedes the older #40 Stage 1 wording immediately below where they conflict.
+
+### Current queue
+
+**Issue #40 is the sole active workstream, now awaiting independent Engineering review. Issue #45 remains second and inactive. There is one Implementation owner; do not run parallel assignments.**
+
+#### Issue #40 — implementation delivered; two-commit deviation accepted for review only
+
+- Branch: `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`
+- Required order parent: `7f83d74660c5cf3e009fdbc4884d84e649da83b1`
+- Functional commit: `f3a022414a587ade2bb22d9e03bf6384bd1b8d0e`, sole parent is the required order parent.
+- Cleanup child / exact final branch head: `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`, sole parent is the functional commit.
+- Implementation handoff: [#8282408586](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282408586).
+- PM disposition and Engineering handoff: [#8282544052](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282544052).
+
+The correction order required one normal child commit. Implementation instead delivered two normal linear commits. PM accepts this as a **bounded process deviation for Engineering review only**, not literal compliance and not functional acceptance. Commit 1 is the commissioned correction. Commit 2 changes only the already-permitted `RpgCampaignCore.ps1` path, restoring incidental variable names without altering the new resolver; the test file is unchanged from commit 1. Both commits remain intact. No amend/rebase/force-push/history rewrite is authorized or needed.
+
+Fresh PM scope verification:
+- Direct compare from required order parent: 2 ahead / 0 behind / 2 commits; exactly `RpgCampaignCore.ps1` and `Test-LocalAIRpgCrossMode.ps1`.
+- Cumulative compare from Engineering-PASS ancestor `b98f9da4ac6b881af39be66bc762961814f37e16`: 12 ahead / 0 behind / 12 commits; exactly the original nine-path allowlist, no additional path.
+- Live branch read-back equals `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`.
+- Push/PR workflow-run queries and combined status for final SHA returned no runs/statuses.
+
+PM's static source review found the intended invariant is applied at proposal validation, locked pre-append validation, and event replay. Canonical ordered-dictionary records are enforced; the complete collection must contain exactly one matching ThreadId and it must be Open; only that exact target is mutated. The commit writer rebuilds from the authoritative event ledger and revalidates while holding the campaign mutex before append. Tests cover duplicate/non-Open identities, no mutation/no append, malformed ledger replay, unrelated-record preservation, and persisted Add/Store/Confirm/Resolve/replay/cache-rebuild lifecycles for both Qwen and Legacy synthetic campaigns.
+
+**Validation boundary:** Implementation reports no `powershell.exe` or `pwsh` in its environment. Windows PowerShell 5.1 parsing and tests were not executed. Static checks are not runtime/test evidence.
+
+**Next gate:** independent Engineering review of exact final SHA `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`, reviewing both commits and the cleanup diff. No CI/tag/package/artifact/QC/merge/release/target/runtime action is authorized. Failed tag `rpg-shared-core-pm-ci-20270101-05` and run #53142943055 remain immutable.
+
+#### Issue #45 — diagnosis accepted; queued second, not authorized
+
+- Branch: `v016-lease-legacy-admission-compat-2027-01-01`
+- Exact source: `5b6ce0e86ed4d48c29e554a76628de29e0568cff`
+- Failed tag: `v0.1.6-pm-ci-20270101-22`; failed run [#53142839517](https://github.com/ianbencher-hash/localai/actions/runs/53142839517).
+- Accepted diagnosis and reserved three-path correction boundary: [#8282039088](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8282039088) and PM sequencing decision [#8282158082](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8282158082).
+
+The defect is in consumers of intentionally sparse Busy/Free recovery results, not the Busy helper. Busy must not read active identity outside the mutex or invent identity. Free has no previous lease identity and must pass through the existing mutex-reacquiring stale-request classifier. The display path must not combine a Busy/Free result with a later unprotected active.json snapshot. Preserve the eight-field identity fence and Phase A/Phase B/no-retry/archive/campaign finalization semantics.
+
+Reserved future paths (not yet authorized):
+1. `LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1`
+2. `Tests/Baseline/Test-Qwen36ChatPersistence.ps1`
+3. `Tests/Baseline/Test-Qwen36RpgCampaign.ps1`
+
+Do not activate #45 until #40 completes Engineering review and fresh PM exact-head preflight. One Implementation owner only.
+
+### Continuity/history note for the next PM
+
+Read this current section first, then verify live main, issue branch heads, tags and runs. For #40's full story, use:
+- #8280790206 original source/test order and first empty-collection failure.
+- #8281089681 stale workflow-count blocker and one-file workflow correction order.
+- #8281367241 workflow-only implementation handoff.
+- #8281439417 Engineering PASS on that workflow child.
+- #8281582627 PM preflight PASS before tag -05.
+- #8281784273 CI audit for tag -05 failure.
+- #8281931795 implementation diagnosis distinguishing fixture shape from production projection contract.
+- #8282153844 bounded source/test correction order.
+- #8282408586 implementation handoff with the two-commit deviation.
+- #8282544052 PM disposition and exact Engineering handoff.
+
+For #45, use #8281777096 CI audit, #8282039088 full recovery result/caller diagnosis, and #8282158082 PM acceptance/sequencing. Do not treat the prior PM preflight of the earlier #45 candidate as authorization for the future correction.
+
+The project-wide background remains in `GENERAL_NEW_HIRE_ONBOARDING.md` (non-main historical branch `pm/new-hire-onboarding-2026-12-28` is the original full onboarding source) and `LocalAI/Documentation/LOCALAI_SHARED_CHAT_CONTEXT.md` (older shared-chat background, not authorization). The canonical PM control record is this file on main.
+
+---
+
 ## 0. Active PM-to-PM handover — 2027-01-01
 
 **This is the current cross-issue queue snapshot.** Re-fetch every branch, commit, comment, workflow and tag before acting. Exact live GitHub refs and the latest controlling comments outrank this document. The First-RC section dated 2026-12-28 below is historical context, not the active ordering for Issues #40 and #45.
