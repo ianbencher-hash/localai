@@ -437,10 +437,21 @@ try {
         return [pscustomobject]@{TurnNumber=$script:consoleTurnInputs.Count;Narration='Synthetic NPC response.';InputTokens=100;OutputTokens=32;Proposals=@();ContextBudget=[pscustomobject]@{EffectiveOutputTokens=1024;RequestedOutputTokens=2048;ThinkingBudgetTokens=256;VisibleResponseAllowanceTokens=768};ElapsedSeconds=1.25;ContextTokens=16384;ContextProfileId='CTX16384'}
     }
     function Review-Qwen36RpgPendingProposals {param([string]$CampaignId,[string]$BasePath='') $script:consoleReviewCalls++}
-    function Save-Qwen36RpgCampaignProjection {param([string]$CampaignId,[string]$BasePath='') $script:consoleRebuildCalls++; return [pscustomobject]@{Status='Fresh'}}
-    Invoke-Qwen36RpgCampaignConsole -CampaignId $consoleCampaign.Metadata.CampaignId -StatePath 'synthetic-runtime.json' -Runtime ([pscustomobject]@{ContextTokens=16384;ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'}) -BasePath $root
-    Assert-True ($script:consoleTurnInputs.Count -eq 2 -and $script:consoleTurnInputs[0] -ceq 'I examine the controller log.' -and $script:consoleTurnInputs[1] -ceq 'I ask Leena about the postponed flush.') 'Second player action reaches the turn handler immediately after first turn.'
-    Assert-True ($script:consoleReviewCalls -eq 1 -and $script:consoleRebuildCalls -eq 1) 'Menu controls route review and projection rebuild.'
+    $originalProjectionWriterScriptBlock = (Get-Item -Path Function:\Save-LocalAIRpgCampaignProjection).ScriptBlock
+    if ($null -eq $originalProjectionWriterScriptBlock) { throw 'Could not capture the original shared-core projection writer.' }
+    try {
+        Set-Item -Path Function:\Save-LocalAIRpgCampaignProjection -Value {
+            param([string]$CampaignId,[string]$BasePath='')
+            $script:consoleRebuildCalls++
+            return [pscustomobject]@{Status='Fresh'}
+        }
+        Invoke-Qwen36RpgCampaignConsole -CampaignId $consoleCampaign.Metadata.CampaignId -StatePath 'synthetic-runtime.json' -Runtime ([pscustomobject]@{ContextTokens=16384;ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'}) -BasePath $root
+        Assert-True ($script:consoleTurnInputs.Count -eq 2 -and $script:consoleTurnInputs[0] -ceq 'I examine the controller log.' -and $script:consoleTurnInputs[1] -ceq 'I ask Leena about the postponed flush.') 'Second player action reaches the turn handler immediately after first turn.'
+        Assert-True ($script:consoleReviewCalls -eq 1) 'Campaign Controls choice 2 calls proposal review exactly once.'
+        Assert-True ($script:consoleRebuildCalls -eq 1) 'Campaign Controls choice 3 reaches the aliased projection-writer test double exactly once; the real shared-core writer is not invoked.'
+    } finally {
+        Set-Item -Path Function:\Save-LocalAIRpgCampaignProjection -Value $originalProjectionWriterScriptBlock
+    }
     Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -match 'Press Enter'}).Count -eq 0) 'No post-turn Enter pause consumes the next action.'
     Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -match '/menu controls; /back or 0 returns'}).Count -eq 4) 'Dalen prompt resumes immediately after successful turns and controls.'
 
