@@ -178,8 +178,10 @@ function New-Qwen36AcknowledgementFinalizerFixture {
         [Parameter(Mandatory=$true)][string]$Name,
         [ValidateSet('StringTrue','StringFalse','BooleanFalse','Missing','BooleanTrue')][string]$NoRetryKind='BooleanTrue',
         [ValidateSet('BeforeOutcomeUnknown','AfterOutcomeUnknown','AfterActive','Duplicate','MissingOutcomeUnknownStatus')][string]$AcknowledgementPlacement='AfterOutcomeUnknown',
-        [ValidateSet('None','MissingRequestId','MissingLeaseId','WrongLeaseId','MissingDispatchId','WrongDispatchId','WrongConversationId','DuplicateWrongConversation','GlobalWrongRequestId','ConversationWrongRequestId','PreparedWrongRequestId','ConversationMissingRequestId','ConversationMissingLeaseId','ConversationWrongLeaseId','ConversationMissingDispatchId','ConversationWrongDispatchId','PreparedMissingRequestId','PreparedMissingLeaseId','PreparedWrongLeaseId','PreparedMissingDispatchId','PreparedWrongDispatchId','JournalMissingAcquisitionLeaseId','JournalWrongAcquisitionLeaseId','JournalMissingDispatchId','JournalWrongDispatchId','JournalMissingAcquisition','JournalDuplicateAcquisition','JournalMissingDispatch','JournalDuplicateDispatch')][string]$IdentityMutation='None',
-        [switch]$SkipConversationAcknowledgement
+        [ValidateSet('None','MissingRequestId','MissingLeaseId','WrongLeaseId','MissingDispatchId','WrongDispatchId','WrongConversationId','DuplicateWrongConversation','GlobalWrongRequestId','ConversationWrongRequestId','PreparedWrongRequestId','ConversationMissingRequestId','ConversationMissingLeaseId','ConversationWrongLeaseId','ConversationMissingDispatchId','ConversationWrongDispatchId','PreparedMissingRequestId','PreparedMissingLeaseId','PreparedWrongLeaseId','PreparedMissingDispatchId','PreparedWrongDispatchId','PreparedMissingConversationId','PreparedWrongConversationId','PreparedLegacyAbbreviated','PreparedAndConversationLegacyAbbreviated','MissingConversationId','ConversationMissingConversationId','ConversationWrongConversationId','JournalMissingAcquisitionLeaseId','JournalWrongAcquisitionLeaseId','JournalMissingDispatchId','JournalWrongDispatchId','JournalMissingAcquisition','JournalDuplicateAcquisition','JournalMissingDispatch','JournalDuplicateDispatch')][string]$IdentityMutation='None',
+        [switch]$SkipConversationAcknowledgement,
+        [switch]$SkipPreparedIntent,
+        [switch]$SkipGlobalAcknowledgement
     )
     $fixtureBasePath=Join-Path $root ('AcknowledgementFinalizer-'+[Guid]::NewGuid().ToString('N'))
     $fixtureConversation=New-Qwen36Conversation -BasePath $fixtureBasePath -SystemPrompt ('Acknowledgement finalizer regression: '+$Name)
@@ -204,10 +206,15 @@ function New-Qwen36AcknowledgementFinalizerFixture {
         switch($IdentityMutation){
             'PreparedMissingRequestId' {$intentData.Remove('RequestId')}
             'PreparedWrongRequestId' {$intentData.RequestId='dddddddddddddddddddddddddddddddd'}
+            'PreparedMissingConversationId' {$intentData.Remove('ConversationId')}
+            'PreparedWrongConversationId' {$intentData.ConversationId='cccccccccccccccccccccccccccccccc'}
             'PreparedMissingLeaseId' {$intentData.Remove('LeaseId')}
             'PreparedWrongLeaseId' {$intentData.LeaseId='ffffffffffffffffffffffffffffffff'}
             'PreparedMissingDispatchId' {$intentData.Remove('DispatchId')}
             'PreparedWrongDispatchId' {$intentData.DispatchId='eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'}
+        }
+        if($IdentityMutation -in @('PreparedLegacyAbbreviated','PreparedAndConversationLegacyAbbreviated')){
+            $intentData.Remove('ConversationId');$intentData.Remove('LeaseId');$intentData.Remove('DispatchId')
         }
         [void](Add-Qwen36ConversationEvent -ConversationId $fixtureConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data $intentData -BasePath $fixtureBasePath)
     }
@@ -221,6 +228,8 @@ function New-Qwen36AcknowledgementFinalizerFixture {
         switch($IdentityMutation){
             'ConversationMissingRequestId' {$data.Remove('RequestId')}
             'ConversationWrongRequestId' {$data.RequestId='eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'}
+            'ConversationMissingConversationId' {$data.Remove('ConversationId')}
+            'ConversationWrongConversationId' {$data.ConversationId='cccccccccccccccccccccccccccccccc'}
             'ConversationMissingLeaseId' {$data.Remove('LeaseId')}
             'ConversationWrongLeaseId' {$data.LeaseId='ffffffffffffffffffffffffffffffff'}
             'ConversationMissingDispatchId' {$data.Remove('DispatchId')}
@@ -234,9 +243,13 @@ function New-Qwen36AcknowledgementFinalizerFixture {
             'Missing' {}
             default {throw ('Unsupported synthetic NoRetry kind: '+$Kind)}
         }
+        if($IdentityMutation -ceq 'PreparedAndConversationLegacyAbbreviated'){
+            $data.Remove('ConversationId');$data.Remove('LeaseId');$data.Remove('DispatchId')
+            $data.RecoveredFromPreparedAcknowledgement=$true
+        }
         [void](Add-Qwen36ConversationEvent -ConversationId $fixtureConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data $data -BasePath $fixtureBasePath)
     }
-    if($AcknowledgementPlacement -ceq 'BeforeOutcomeUnknown'){
+    if($AcknowledgementPlacement -ceq 'BeforeOutcomeUnknown' -and -not $SkipPreparedIntent){
         & $appendPreparedIntent
         if(-not $SkipConversationAcknowledgement){& $appendAcknowledgement $NoRetryKind}
     }
@@ -246,7 +259,7 @@ function New-Qwen36AcknowledgementFinalizerFixture {
     if($AcknowledgementPlacement -cne 'MissingOutcomeUnknownStatus'){
         Set-Qwen36ConversationStatus -ConversationId $fixtureConversation.Metadata.ConversationId -Status 'OutcomeUnknown' -Reason 'Synthetic dispatched request outcome is unknown.' -RequestId $requestId -BasePath $fixtureBasePath
     }
-    if($AcknowledgementPlacement -cne 'BeforeOutcomeUnknown' -and $AcknowledgementPlacement -cne 'MissingOutcomeUnknownStatus'){
+    if(-not $SkipPreparedIntent -and $AcknowledgementPlacement -cne 'BeforeOutcomeUnknown' -and $AcknowledgementPlacement -cne 'MissingOutcomeUnknownStatus'){
         & $appendPreparedIntent
     }
     if($AcknowledgementPlacement -ceq 'AfterActive'){
@@ -269,6 +282,7 @@ function New-Qwen36AcknowledgementFinalizerFixture {
     }
     switch($IdentityMutation){
         'MissingRequestId' {$globalAckData.Remove('RequestId')}
+        'MissingConversationId' {$globalAckData.Remove('ConversationId')}
         'GlobalWrongRequestId' {$globalAckData.RequestId='ffffffffffffffffffffffffffffffff'}
         'MissingLeaseId' {$globalAckData.Remove('LeaseId')}
         'WrongLeaseId' {$globalAckData.LeaseId='ffffffffffffffffffffffffffffffff'}
@@ -276,18 +290,20 @@ function New-Qwen36AcknowledgementFinalizerFixture {
         'WrongDispatchId' {$globalAckData.DispatchId='eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'}
         'WrongConversationId' {$globalAckData.ConversationId='dddddddddddddddddddddddddddddddd'}
     }
-    [void](Write-Qwen36LeaseEvent -BasePath $fixtureBasePath -EventType 'UnknownOutcomeAcknowledgedWithoutRetry' -Data $globalAckData)
-    if($IdentityMutation -ceq 'DuplicateWrongConversation'){
-        $duplicateData=[ordered]@{
-            RequestId=$requestId;ConversationId='cccccccccccccccccccccccccccccccc'
-            LeaseId=[string]$fixtureLease.LeaseId;DispatchId=[string]$fixtureLease.DispatchId
-            AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true
+    if(-not $SkipGlobalAcknowledgement){
+        [void](Write-Qwen36LeaseEvent -BasePath $fixtureBasePath -EventType 'UnknownOutcomeAcknowledgedWithoutRetry' -Data $globalAckData)
+        if($IdentityMutation -ceq 'DuplicateWrongConversation'){
+            $duplicateData=[ordered]@{
+                RequestId=$requestId;ConversationId='cccccccccccccccccccccccccccccccc'
+                LeaseId=[string]$fixtureLease.LeaseId;DispatchId=[string]$fixtureLease.DispatchId
+                AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true
+            }
+            [void](Write-Qwen36LeaseEvent -BasePath $fixtureBasePath -EventType 'UnknownOutcomeAcknowledgedWithoutRetry' -Data $duplicateData)
         }
-        [void](Write-Qwen36LeaseEvent -BasePath $fixtureBasePath -EventType 'UnknownOutcomeAcknowledgedWithoutRetry' -Data $duplicateData)
+        $fixtureLease.Outcome='OutcomeUnknownAcknowledgementPending'
+        $fixtureLease.Reason='Synthetic exact global acknowledgement is durable; conversation finalization remains pending.'
+        Set-Qwen36LeaseActive -State $fixtureLease -BasePath $fixtureBasePath
     }
-    $fixtureLease.Outcome='OutcomeUnknownAcknowledgementPending'
-    $fixtureLease.Reason='Synthetic exact global acknowledgement is durable; conversation finalization remains pending.'
-    Set-Qwen36LeaseActive -State $fixtureLease -BasePath $fixtureBasePath
     return [pscustomobject]@{
         BasePath=$fixtureBasePath;ConversationId=[string]$fixtureConversation.Metadata.ConversationId
         RequestId=$requestId;LeaseId=[string]$fixtureLease.LeaseId;DispatchId=[string]$fixtureLease.DispatchId
@@ -297,7 +313,7 @@ function New-Qwen36AbandonedLeaseGlobalAcknowledgementFixture {
     param(
         [Parameter(Mandatory=$true)][string]$Name,
         [ValidateSet('StringTrue','StringFalse','BooleanFalse','Missing','BooleanTrue')][string]$NoRetryKind,
-        [ValidateSet('None','MissingRequestId','MissingLeaseId','WrongLeaseId','MissingDispatchId','WrongDispatchId','WrongConversationId','DuplicateWrongConversation','GlobalWrongRequestId','ConversationWrongRequestId','PreparedWrongRequestId','ConversationMissingRequestId','ConversationMissingLeaseId','ConversationWrongLeaseId','ConversationMissingDispatchId','ConversationWrongDispatchId','PreparedMissingRequestId','PreparedMissingLeaseId','PreparedWrongLeaseId','PreparedMissingDispatchId','PreparedWrongDispatchId','JournalMissingAcquisitionLeaseId','JournalWrongAcquisitionLeaseId','JournalMissingDispatchId','JournalWrongDispatchId','JournalMissingAcquisition','JournalDuplicateAcquisition','JournalMissingDispatch','JournalDuplicateDispatch')][string]$IdentityMutation='None',
+        [ValidateSet('None','MissingRequestId','MissingLeaseId','WrongLeaseId','MissingDispatchId','WrongDispatchId','WrongConversationId','DuplicateWrongConversation','GlobalWrongRequestId','ConversationWrongRequestId','PreparedWrongRequestId','ConversationMissingRequestId','ConversationMissingLeaseId','ConversationWrongLeaseId','ConversationMissingDispatchId','ConversationWrongDispatchId','PreparedMissingRequestId','PreparedMissingLeaseId','PreparedWrongLeaseId','PreparedMissingDispatchId','PreparedWrongDispatchId','PreparedMissingConversationId','PreparedWrongConversationId','PreparedLegacyAbbreviated','PreparedAndConversationLegacyAbbreviated','MissingConversationId','ConversationMissingConversationId','ConversationWrongConversationId','JournalMissingAcquisitionLeaseId','JournalWrongAcquisitionLeaseId','JournalMissingDispatchId','JournalWrongDispatchId','JournalMissingAcquisition','JournalDuplicateAcquisition','JournalMissingDispatch','JournalDuplicateDispatch')][string]$IdentityMutation='None',
         [switch]$SkipConversationAcknowledgement
     )
     $fixtureBasePath=Join-Path $root ('AbandonedLeaseGlobalAck-'+[Guid]::NewGuid().ToString('N'))
@@ -339,6 +355,8 @@ function New-Qwen36AbandonedLeaseGlobalAcknowledgementFixture {
         switch($IdentityMutation){
             'ConversationMissingRequestId' {$conversationAckData.Remove('RequestId')}
             'ConversationWrongRequestId' {$conversationAckData.RequestId='eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'}
+            'ConversationMissingConversationId' {$conversationAckData.Remove('ConversationId')}
+            'ConversationWrongConversationId' {$conversationAckData.ConversationId='cccccccccccccccccccccccccccccccc'}
             'ConversationMissingLeaseId' {$conversationAckData.Remove('LeaseId')}
             'ConversationWrongLeaseId' {$conversationAckData.LeaseId='ffffffffffffffffffffffffffffffff'}
             'ConversationMissingDispatchId' {$conversationAckData.Remove('DispatchId')}
@@ -350,13 +368,27 @@ function New-Qwen36AbandonedLeaseGlobalAcknowledgementFixture {
         }
     }
 
-    if($IdentityMutation -ceq 'PreparedWrongRequestId'){
-        [void](Add-Qwen36ConversationEvent -ConversationId $fixtureConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data ([ordered]@{
-            RequestId='dddddddddddddddddddddddddddddddd';ConversationId=[string]$fixtureConversation.Metadata.ConversationId
-            LeaseId=[string]$active.LeaseId
-            DispatchId=[string]$active.DispatchId;NoRetry=$true
-            PreparedAtUtc=[DateTime]::UtcNow.ToString('o')
-        }) -BasePath $fixtureBasePath)
+    if($IdentityMutation -like 'Prepared*'){
+        $preparedIntentData=[ordered]@{
+            RequestId=$requestId;ConversationId=[string]$fixtureConversation.Metadata.ConversationId
+            LeaseId=[string]$active.LeaseId;DispatchId=[string]$active.DispatchId
+            PreparedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true
+            Acknowledgement='Synthetic operator acknowledged unknown outcome; do not retry.'
+        }
+        switch($IdentityMutation){
+            'PreparedMissingRequestId' {$preparedIntentData.Remove('RequestId')}
+            'PreparedWrongRequestId' {$preparedIntentData.RequestId='dddddddddddddddddddddddddddddddd'}
+            'PreparedMissingConversationId' {$preparedIntentData.Remove('ConversationId')}
+            'PreparedWrongConversationId' {$preparedIntentData.ConversationId='cccccccccccccccccccccccccccccccc'}
+            'PreparedMissingLeaseId' {$preparedIntentData.Remove('LeaseId')}
+            'PreparedWrongLeaseId' {$preparedIntentData.LeaseId='ffffffffffffffffffffffffffffffff'}
+            'PreparedMissingDispatchId' {$preparedIntentData.Remove('DispatchId')}
+            'PreparedWrongDispatchId' {$preparedIntentData.DispatchId='eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'}
+        }
+        if($IdentityMutation -in @('PreparedLegacyAbbreviated','PreparedAndConversationLegacyAbbreviated')){
+            $preparedIntentData.Remove('ConversationId');$preparedIntentData.Remove('LeaseId');$preparedIntentData.Remove('DispatchId')
+        }
+        [void](Add-Qwen36ConversationEvent -ConversationId $fixtureConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data $preparedIntentData -BasePath $fixtureBasePath)
     }
     $globalAckData=[ordered]@{
         RequestId=$requestId;ConversationId=[string]$fixtureConversation.Metadata.ConversationId
@@ -372,6 +404,7 @@ function New-Qwen36AbandonedLeaseGlobalAcknowledgementFixture {
     }
     switch($IdentityMutation){
         'MissingRequestId' {$globalAckData.Remove('RequestId')}
+        'MissingConversationId' {$globalAckData.Remove('ConversationId')}
         'GlobalWrongRequestId' {$globalAckData.RequestId='ffffffffffffffffffffffffffffffff'}
         'MissingLeaseId' {$globalAckData.Remove('LeaseId')}
         'WrongLeaseId' {$globalAckData.LeaseId='ffffffffffffffffffffffffffffffff'}
@@ -394,7 +427,7 @@ function New-Qwen36AbandonedLeaseGlobalAcknowledgementFixture {
 function New-Qwen36HistoricalAcknowledgementFixture {
     param(
         [Parameter(Mandatory=$true)][string]$Name,
-        [ValidateSet('None','MissingRequestId','MissingLeaseId','WrongLeaseId','MissingDispatchId','WrongDispatchId','WrongConversationId','DuplicateWrongConversation','GlobalWrongRequestId','ConversationWrongRequestId','PreparedWrongRequestId','ConversationMissingRequestId','ConversationMissingLeaseId','ConversationWrongLeaseId','ConversationMissingDispatchId','ConversationWrongDispatchId','PreparedMissingRequestId','PreparedMissingLeaseId','PreparedWrongLeaseId','PreparedMissingDispatchId','PreparedWrongDispatchId','JournalMissingAcquisitionLeaseId','JournalWrongAcquisitionLeaseId','JournalMissingDispatchId','JournalWrongDispatchId','JournalMissingAcquisition','JournalDuplicateAcquisition','JournalMissingDispatch','JournalDuplicateDispatch')][string]$IdentityMutation='None',
+        [ValidateSet('None','MissingRequestId','MissingLeaseId','WrongLeaseId','MissingDispatchId','WrongDispatchId','WrongConversationId','DuplicateWrongConversation','GlobalWrongRequestId','ConversationWrongRequestId','PreparedWrongRequestId','ConversationMissingRequestId','ConversationMissingLeaseId','ConversationWrongLeaseId','ConversationMissingDispatchId','ConversationWrongDispatchId','PreparedMissingRequestId','PreparedMissingLeaseId','PreparedWrongLeaseId','PreparedMissingDispatchId','PreparedWrongDispatchId','PreparedMissingConversationId','PreparedWrongConversationId','PreparedLegacyAbbreviated','PreparedAndConversationLegacyAbbreviated','MissingConversationId','ConversationMissingConversationId','ConversationWrongConversationId','JournalMissingAcquisitionLeaseId','JournalWrongAcquisitionLeaseId','JournalMissingDispatchId','JournalWrongDispatchId','JournalMissingAcquisition','JournalDuplicateAcquisition','JournalMissingDispatch','JournalDuplicateDispatch')][string]$IdentityMutation='None',
         [switch]$MissingConversationAcknowledgement
     )
     $fixture=New-Qwen36AcknowledgementFinalizerFixture -Name $Name -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown' -IdentityMutation $IdentityMutation -SkipConversationAcknowledgement:$MissingConversationAcknowledgement
@@ -1117,6 +1150,22 @@ try{
     # Simulate process death after the global no-retry acknowledgement is recorded but before conversation finalization.
     $unknownRequestId=[string]$unknownMetadata.Metadata.LastRequestId
     [void](Add-Qwen36ConversationEvent -ConversationId $unknownSendConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data ([ordered]@{RequestId=$unknownRequestId;PreparedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true;Acknowledgement='Synthetic test operator acknowledged unknown outcome; do not replay.'}) -BasePath $root)
+    $preparedOnlyActivePath=(Get-Qwen36LeasePaths -BasePath $root).ActivePath
+    $preparedOnlyActiveBefore=[IO.File]::ReadAllText($preparedOnlyActivePath)
+    $preparedOnlyLeaseEventsBefore=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+    Assert-Throws {
+        Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -ExpectedRequestId $unknownRequestId -BasePath $root
+    } 'A prepared intent alone cannot create the global no-retry acknowledgement or complete conversation recovery.'
+    Assert-Throws {
+        Complete-Qwen36UnknownLeaseAcknowledgement -RequestId $unknownRequestId -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
+    } 'A prepared intent alone cannot satisfy the finalizer or release the global lane.'
+    $preparedOnlyConversationAfter=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
+    $preparedOnlyLeaseEventsAfter=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+    Assert-True ([IO.File]::ReadAllText($preparedOnlyActivePath) -ceq $preparedOnlyActiveBefore -and
+        @($preparedOnlyLeaseEventsAfter|Where-Object{$_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry'}).Count -eq
+        @($preparedOnlyLeaseEventsBefore|Where-Object{$_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry'}).Count -and
+        @($preparedOnlyConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged'}).Count -eq 0 -and
+        $preparedOnlyConversationAfter.Metadata.Status -ceq 'OutcomeUnknown') 'Prepared-only recovery leaves lease bytes, global acknowledgement history and conversation state unchanged.'
     Resolve-Qwen36UnknownLease -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root -ExpectedRequestId $unknownRequestId -ExpectedConversationId $unknownSendConversation.Metadata.ConversationId
     $blockedDuringAckFinalization=Enter-Qwen36InteractiveLease -ConversationId ([Guid]::NewGuid().ToString('N')) -RequestId '44444444444444448444444444444444' -PayloadSha256 ('e'*64) -BasePath $root
     Assert-True ($blockedDuringAckFinalization.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'A second client cannot enter after global acknowledgement but before the conversation no-retry record is durable.'
@@ -1831,8 +1880,24 @@ try{
     Assert-True ($persistenceRetry.Status -eq 'BlockedUnresolved' -and [bool]$persistenceRetry.RecoveryVerified -and $persistenceAfter.Metadata.Status -eq 'OutcomeUnknown') 'Retry after persistence failure completes metadata recovery without releasing the unknown lease.'
     Assert-True (@($persistenceAfter.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $persistenceRequestId}).Count -eq 1) 'Retry after persistence failure does not duplicate the conversation unknown event.'
 
+    $generatedFullTuple=New-Qwen36AcknowledgementFinalizerFixture -Name 'production-full-tuple-writers' -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown' -SkipPreparedIntent -SkipConversationAcknowledgement -SkipGlobalAcknowledgement
+    Resolve-Qwen36ConversationUnknownOutcome -ConversationId $generatedFullTuple.ConversationId -ExpectedRequestId $generatedFullTuple.RequestId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $generatedFullTuple.BasePath
+    $generatedConversation=Get-Qwen36Conversation -ConversationId $generatedFullTuple.ConversationId -BasePath $generatedFullTuple.BasePath
+    $generatedPrepared=@($generatedConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared' -and [string]$_.Data.RequestId -ceq $generatedFullTuple.RequestId})
+    $generatedConversationAck=@($generatedConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $generatedFullTuple.RequestId})
+    $generatedGlobalAck=@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $generatedFullTuple.BasePath).EventsPath)|Where-Object{$_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and [string]$_.Data.RequestId -ceq $generatedFullTuple.RequestId})
+    Assert-True ($generatedPrepared.Count -eq 1 -and [string]$generatedPrepared[0].Data.ConversationId -ceq $generatedFullTuple.ConversationId -and
+        [string]$generatedPrepared[0].Data.LeaseId -ceq $generatedFullTuple.LeaseId -and [string]$generatedPrepared[0].Data.DispatchId -ceq $generatedFullTuple.DispatchId) 'Production prepared intent persists the complete four-part identity.'
+    Assert-True ($generatedConversationAck.Count -eq 1 -and [string]$generatedConversationAck[0].Data.ConversationId -ceq $generatedFullTuple.ConversationId -and
+        [string]$generatedConversationAck[0].Data.LeaseId -ceq $generatedFullTuple.LeaseId -and [string]$generatedConversationAck[0].Data.DispatchId -ceq $generatedFullTuple.DispatchId -and
+        $generatedConversationAck[0].Data.NoRetry -is [bool] -and [bool]$generatedConversationAck[0].Data.NoRetry) 'Production conversation acknowledgement persists the full identity tuple and Boolean no-retry value.'
+    Assert-True ($generatedGlobalAck.Count -eq 1 -and [string]$generatedGlobalAck[0].Data.ConversationId -ceq $generatedFullTuple.ConversationId -and
+        [string]$generatedGlobalAck[0].Data.LeaseId -ceq $generatedFullTuple.LeaseId -and [string]$generatedGlobalAck[0].Data.DispatchId -ceq $generatedFullTuple.DispatchId -and
+        $generatedGlobalAck[0].Data.NoRetry -is [bool] -and [bool]$generatedGlobalAck[0].Data.NoRetry -and
+        (Get-Qwen36LeaseActive -BasePath $generatedFullTuple.BasePath).Status -ceq 'Free') 'Explicit confirmation writes the exact global acknowledgement before lane release.'
+
     # Shared request-scoped identity validator: active and historical routes must
-    # reject missing/contradictory LeaseId and DispatchId evidence before any state move.
+    # reject missing/contradictory identity evidence before any state move.
     $identityMutationCases=@(
         [pscustomobject]@{Name='missing LeaseId';Mutation='MissingLeaseId'},
         [pscustomobject]@{Name='wrong LeaseId';Mutation='WrongLeaseId'},
@@ -1840,16 +1905,21 @@ try{
         [pscustomobject]@{Name='wrong DispatchId';Mutation='WrongDispatchId'},
         [pscustomobject]@{Name='wrong ConversationId';Mutation='WrongConversationId'},
         [pscustomobject]@{Name='global acknowledgement missing RequestId';Mutation='MissingRequestId'},
+        [pscustomobject]@{Name='global acknowledgement missing ConversationId';Mutation='MissingConversationId'},
         [pscustomobject]@{Name='global acknowledgement wrong RequestId with target LeaseId/DispatchId';Mutation='GlobalWrongRequestId'},
         [pscustomobject]@{Name='conversation acknowledgement wrong RequestId with target LeaseId/DispatchId';Mutation='ConversationWrongRequestId'},
         [pscustomobject]@{Name='prepared acknowledgement wrong RequestId with target LeaseId/DispatchId';Mutation='PreparedWrongRequestId'},
         [pscustomobject]@{Name='duplicate acknowledgement with wrong ConversationId';Mutation='DuplicateWrongConversation'},
         [pscustomobject]@{Name='conversation acknowledgement missing RequestId';Mutation='ConversationMissingRequestId'},
+        [pscustomobject]@{Name='conversation acknowledgement missing ConversationId';Mutation='ConversationMissingConversationId'},
+        [pscustomobject]@{Name='conversation acknowledgement wrong ConversationId';Mutation='ConversationWrongConversationId'},
         [pscustomobject]@{Name='conversation acknowledgement missing LeaseId';Mutation='ConversationMissingLeaseId'},
         [pscustomobject]@{Name='conversation acknowledgement wrong LeaseId';Mutation='ConversationWrongLeaseId'},
         [pscustomobject]@{Name='conversation acknowledgement missing DispatchId';Mutation='ConversationMissingDispatchId'},
         [pscustomobject]@{Name='conversation acknowledgement wrong DispatchId';Mutation='ConversationWrongDispatchId'},
         [pscustomobject]@{Name='prepared acknowledgement missing RequestId';Mutation='PreparedMissingRequestId'},
+        [pscustomobject]@{Name='prepared acknowledgement missing ConversationId';Mutation='PreparedMissingConversationId'},
+        [pscustomobject]@{Name='prepared acknowledgement wrong ConversationId';Mutation='PreparedWrongConversationId'},
         [pscustomobject]@{Name='prepared acknowledgement missing LeaseId';Mutation='PreparedMissingLeaseId'},
         [pscustomobject]@{Name='prepared acknowledgement wrong LeaseId';Mutation='PreparedWrongLeaseId'},
         [pscustomobject]@{Name='prepared acknowledgement missing DispatchId';Mutation='PreparedMissingDispatchId'},
@@ -1887,6 +1957,17 @@ try{
             @($automaticConversationBefore.Events|Where-Object{$_.EventType -in @('RequestOutcomeUnknownAcknowledged','RequestOutcomeUnknownAcknowledgementPrepared')}).Count) ('Automatic recovery appends no replacement acknowledgement for '+$case.Name+'.')
     }
 
+    $automaticLegacyPrepared=New-Qwen36AbandonedLeaseGlobalAcknowledgementFixture -Name 'automatic-legacy-prepared-marker-is-not-ack' -NoRetryKind 'BooleanTrue' -IdentityMutation 'PreparedLegacyAbbreviated' -SkipConversationAcknowledgement
+    $automaticLegacyBefore=[IO.File]::ReadAllText((Get-Qwen36LeasePaths -BasePath $automaticLegacyPrepared.BasePath).ActivePath)
+    $automaticLegacyRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $automaticLegacyPrepared.BasePath
+    $automaticLegacyAfter=[IO.File]::ReadAllText((Get-Qwen36LeasePaths -BasePath $automaticLegacyPrepared.BasePath).ActivePath)
+    $automaticLegacyConversation=Get-Qwen36Conversation -ConversationId $automaticLegacyPrepared.ConversationId -BasePath $automaticLegacyPrepared.BasePath
+    Assert-True ($automaticLegacyRecovery.Status -eq 'BlockedUnresolved' -and
+        [string](Get-Qwen36LeaseActive -BasePath $automaticLegacyPrepared.BasePath).Status -in @('OutcomeUnknown','OutcomeUnknownAcknowledgementPending') -and
+        $automaticLegacyConversation.Metadata.Status -ceq 'OutcomeUnknown' -and
+        @($automaticLegacyConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged'}).Count -eq 0) 'Automatic recovery cannot promote a legacy prepared intent into conversation acknowledgement or lane release.'
+    Assert-True ($automaticLegacyBefore -ceq $automaticLegacyAfter) 'Automatic prepared-intent observation preserves unresolved lease bytes.'
+
     foreach($case in $identityMutationCases){
         $fixture=New-Qwen36AcknowledgementFinalizerFixture -Name ('active-identity-'+$case.Mutation) -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown' -IdentityMutation $case.Mutation
         if($case.Mutation -like 'Journal*'){Set-Qwen36TestLeaseJournalMutation -BasePath $fixture.BasePath -RequestId $fixture.RequestId -Mutation $case.Mutation}
@@ -1917,6 +1998,10 @@ try{
     # owns active.json. The raw active.json bytes are compared before and after every route.
     $historicalValid=New-Qwen36HistoricalAcknowledgementFixture -Name 'valid-old-request-with-newer-owner' -MissingConversationAcknowledgement
     try{
+        $validFullConversation=Get-Qwen36Conversation -ConversationId $historicalValid.ConversationId -BasePath $historicalValid.BasePath
+        $validFullPrepared=@($validFullConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared' -and [string]$_.Data.RequestId -ceq $historicalValid.RequestId})
+        Assert-True ($validFullPrepared.Count -eq 1 -and [string]$validFullPrepared[0].Data.ConversationId -ceq $historicalValid.ConversationId -and
+            [string]$validFullPrepared[0].Data.LeaseId -ceq $historicalValid.LeaseId -and [string]$validFullPrepared[0].Data.DispatchId -ceq $historicalValid.DispatchId) 'New-format historical fixture carries the full prepared identity tuple.'
         $newerBefore=[IO.File]::ReadAllText($historicalValid.ActivePath)
         Resolve-Qwen36ConversationUnknownOutcome -ConversationId $historicalValid.ConversationId -ExpectedRequestId $historicalValid.RequestId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $historicalValid.BasePath
         $newerAfter=[IO.File]::ReadAllText($historicalValid.ActivePath)
@@ -1932,6 +2017,31 @@ try{
         Assert-True ($historicalFinalizer.Status -eq 'AcknowledgedSuperseded' -and $newerBeforeFinalizer -ceq $newerAfterFinalizer) 'Standalone historical finalizer is idempotent and does not release or alter the newer lease.'
     }finally{
         Complete-Qwen36InteractiveLease -Lease $historicalValid.NewerLease -Outcome RejectedBeforeDispatch -Reason 'Historical acknowledgement regression cleanup.'
+    }
+
+    $historicalLegacy=New-Qwen36HistoricalAcknowledgementFixture -Name 'legacy-prepared-and-conversation-ack-with-newer-owner' -IdentityMutation 'PreparedAndConversationLegacyAbbreviated'
+    try{
+        $legacyConversation=Get-Qwen36Conversation -ConversationId $historicalLegacy.ConversationId -BasePath $historicalLegacy.BasePath
+        $legacyPrepared=@($legacyConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared' -and [string]$_.Data.RequestId -ceq $historicalLegacy.RequestId})
+        $legacyConversationAck=@($legacyConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $historicalLegacy.RequestId})
+        Assert-True ($legacyPrepared.Count -eq 1 -and $null -eq $legacyPrepared[0].Data.PSObject.Properties['ConversationId'] -and
+            $null -eq $legacyPrepared[0].Data.PSObject.Properties['LeaseId'] -and $null -eq $legacyPrepared[0].Data.PSObject.Properties['DispatchId'] -and
+            [string]$legacyPrepared[0].Data.Acknowledgement -ne '') 'Legacy prepared fixture reproduces the previous all-IDs-absent schema.'
+        Assert-True ($legacyConversationAck.Count -eq 1 -and $null -eq $legacyConversationAck[0].Data.PSObject.Properties['ConversationId'] -and
+            $null -eq $legacyConversationAck[0].Data.PSObject.Properties['LeaseId'] -and $null -eq $legacyConversationAck[0].Data.PSObject.Properties['DispatchId'] -and
+            $legacyConversationAck[0].Data.NoRetry -is [bool] -and [bool]$legacyConversationAck[0].Data.NoRetry -and
+            $legacyConversationAck[0].Data.RecoveredFromPreparedAcknowledgement -is [bool] -and [bool]$legacyConversationAck[0].Data.RecoveredFromPreparedAcknowledgement) 'Legacy conversation ack fixture reproduces the previous recovery-marked schema.'
+        $legacyNewerBefore=[IO.File]::ReadAllText($historicalLegacy.ActivePath)
+        Resolve-Qwen36ConversationUnknownOutcome -ConversationId $historicalLegacy.ConversationId -ExpectedRequestId $historicalLegacy.RequestId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $historicalLegacy.BasePath
+        $legacyNewerAfter=[IO.File]::ReadAllText($historicalLegacy.ActivePath)
+        $legacyConversationAfter=Get-Qwen36Conversation -ConversationId $historicalLegacy.ConversationId -BasePath $historicalLegacy.BasePath
+        $legacyCampaignAfter=Get-Qwen36RpgCampaign -CampaignId $historicalLegacy.CampaignId -BasePath $historicalLegacy.BasePath
+        Assert-True ($legacyConversationAfter.Metadata.Status -ceq 'Active' -and $legacyCampaignAfter.Projection.Status -ceq 'Active') 'Verified legacy local ack records recover the historical conversation and campaign.'
+        Assert-True ($legacyNewerBefore -ceq $legacyNewerAfter -and [string](Get-Qwen36LeaseActive -BasePath $historicalLegacy.BasePath).RequestId -ceq $historicalLegacy.NewerRequestId) 'Legacy historical recovery preserves the newer active lease byte-for-byte.'
+        $legacyFinalizer=Complete-Qwen36UnknownLeaseAcknowledgement -RequestId $historicalLegacy.RequestId -ConversationId $historicalLegacy.ConversationId -BasePath $historicalLegacy.BasePath
+        Assert-True ($legacyFinalizer.Status -eq 'AcknowledgedSuperseded' -and $legacyNewerBefore -ceq [IO.File]::ReadAllText($historicalLegacy.ActivePath)) 'Legacy historical finalizer does not release the newer lease.'
+    }finally{
+        Complete-Qwen36InteractiveLease -Lease $historicalLegacy.NewerLease -Outcome RejectedBeforeDispatch -Reason 'Legacy historical acknowledgement regression cleanup.'
     }
 
     foreach($case in $identityMutationCases){

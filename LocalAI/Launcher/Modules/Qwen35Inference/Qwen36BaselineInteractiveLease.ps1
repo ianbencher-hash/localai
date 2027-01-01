@@ -267,14 +267,16 @@ function Get-Qwen36RequestScopedAcknowledgementRecords {
         [Parameter(Mandatory=$true)][string]$RequestId,
         [Parameter(Mandatory=$true)][string]$ConversationId,
         [Parameter(Mandatory=$true)][string]$LeaseId,
-        [Parameter(Mandatory=$true)][string]$DispatchId
+        [Parameter(Mandatory=$true)][string]$DispatchId,
+        [switch]$AllowLegacyConversationRecord
     )
     $records=@($Events|Where-Object{[string]$_.EventType -ceq $EventType})
     foreach($record in $records){
         $data=$record.Data
-        $requestProperty=$null;$leaseProperty=$null;$dispatchProperty=$null
+        $requestProperty=$null;$conversationProperty=$null;$leaseProperty=$null;$dispatchProperty=$null
         if($null -ne $data){
             $requestProperty=$data.PSObject.Properties['RequestId']
+            $conversationProperty=$data.PSObject.Properties['ConversationId']
             $leaseProperty=$data.PSObject.Properties['LeaseId']
             $dispatchProperty=$data.PSObject.Properties['DispatchId']
         }
@@ -284,18 +286,25 @@ function Get-Qwen36RequestScopedAcknowledgementRecords {
         $recordRequestId=[string]$requestProperty.Value
         $recordLeaseId=if($null -ne $leaseProperty){[string]$leaseProperty.Value}else{''}
         $recordDispatchId=if($null -ne $dispatchProperty){[string]$dispatchProperty.Value}else{''}
-        $conversationProperty=$data.PSObject.Properties['ConversationId']
-        # Conversation-local records are scoped by their containing conversation
-        # journal when the older schema omitted an explicit ConversationId field.
+        # Only the previous local-journal schema is eligible: RequestId is present
+        # and ConversationId, LeaseId and DispatchId are all absent. Partial tuples
+        # are malformed, not legacy.
         $recordConversationId=if($null -ne $conversationProperty){[string]$conversationProperty.Value}else{$ConversationId}
+        $legacyLocalSchema=(
+            $AllowLegacyConversationRecord -and
+            $EventType -in @('RequestOutcomeUnknownAcknowledgementPrepared','RequestOutcomeUnknownAcknowledged') -and
+            $recordRequestId -ceq $RequestId -and
+            $null -eq $conversationProperty -and $null -eq $leaseProperty -and $null -eq $dispatchProperty
+        )
+        $hasCompleteIdentity=($null -ne $conversationProperty -and $null -ne $leaseProperty -and $null -ne $dispatchProperty)
         $associated=($recordRequestId -ceq $RequestId -or $recordLeaseId -ceq $LeaseId -or $recordDispatchId -ceq $DispatchId)
-        # Once any member associates a record with the target request, all four
-        # identity members must agree. In particular, a foreign RequestId cannot
-        # be silently filtered away when LeaseId OR DispatchId is reused.
-        if($associated -and
-           ($recordRequestId -cne $RequestId -or $recordConversationId -cne $ConversationId -or
+        # Reject any partial/contradictory associated record, including foreign
+        # RequestIds which reuse the target LeaseId or DispatchId.
+        if($associated -and -not $legacyLocalSchema -and
+           (-not $hasCompleteIdentity -or
+            $recordRequestId -cne $RequestId -or $recordConversationId -cne $ConversationId -or
             $recordLeaseId -cne $LeaseId -or $recordDispatchId -cne $DispatchId)){
-            throw ($EventType+' acknowledgement is associated with the target RequestId/LeaseId/DispatchId but contradicts the complete request identity tuple; recovery remains blocked.')
+            throw ($EventType+' acknowledgement is associated with the target RequestId/LeaseId/DispatchId but lacks or contradicts the complete request identity tuple; recovery remains blocked.')
         }
     }
     return @($records|Where-Object{[string]$_.Data.RequestId -ceq $RequestId})
@@ -376,23 +385,41 @@ function Get-Qwen36UnknownOutcomeIdentityEvidence {
     if([int]$conversationUnknown[0].Sequence -ge [int]$unknownStatus[0].Sequence){
         throw 'The conversation RequestOutcomeUnknown event must precede the OutcomeUnknown status transition.'
     }
-    $preparedAcknowledgements=@(Get-Qwen36RequestScopedAcknowledgementRecords -Events $conversation.Events -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -RequestId $RequestId -ConversationId $ConversationId -LeaseId $leaseId -DispatchId $dispatchId)
+    $preparedAcknowledgements=@(Get-Qwen36RequestScopedAcknowledgementRecords -Events $conversation.Events -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -RequestId $RequestId -ConversationId $ConversationId -LeaseId $leaseId -DispatchId $dispatchId -AllowLegacyConversationRecord)
     if($preparedAcknowledgements.Count -gt 1){
         throw 'Duplicate prepared no-retry acknowledgement events exist for this RequestId.'
     }
     if($preparedAcknowledgements.Count -eq 1){
         $preparedAckData=$preparedAcknowledgements[0].Data
-        $preparedNoRetry=$null;$preparedLeaseId=$null;$preparedDispatchId=$null
+        $preparedNoRetry=$null;$preparedConversationId=$null;$preparedLeaseId=$null;$preparedDispatchId=$null
+        $preparedAtProperty=$null;$preparedTextProperty=$null
         if($null -ne $preparedAckData){
             $preparedNoRetry=$preparedAckData.PSObject.Properties['NoRetry']
+            $preparedConversationId=$preparedAckData.PSObject.Properties['ConversationId']
             $preparedLeaseId=$preparedAckData.PSObject.Properties['LeaseId']
             $preparedDispatchId=$preparedAckData.PSObject.Properties['DispatchId']
+            $preparedAtProperty=$preparedAckData.PSObject.Properties['PreparedAtUtc']
+            $preparedTextProperty=$preparedAckData.PSObject.Properties['Acknowledgement']
         }
-        if($null -eq $preparedNoRetry -or $preparedNoRetry.Value -isnot [bool] -or -not [bool]$preparedNoRetry.Value -or
-           $null -eq $preparedLeaseId -or [string]$preparedLeaseId.Value -cne $leaseId -or
-           $null -eq $preparedDispatchId -or [string]$preparedDispatchId.Value -cne $dispatchId){
-            throw 'Prepared no-retry acknowledgement does not identify the exact archived LeaseId and DispatchId with Boolean NoRetry=true.'
+        $preparedUsesLegacySchema=($null -eq $preparedConversationId -and $null -eq $preparedLeaseId -and $null -eq $preparedDispatchId)
+        if(-not $preparedUsesLegacySchema -and
+           ($null -eq $preparedConversationId -or $null -eq $preparedLeaseId -or $null -eq $preparedDispatchId -or
+            [string]$preparedConversationId.Value -cne $ConversationId -or
+            [string]$preparedLeaseId.Value -cne $leaseId -or [string]$preparedDispatchId.Value -cne $dispatchId)){
+            throw 'New-format prepared intent must carry the exact ConversationId, LeaseId and DispatchId tuple.'
         }
+        if([string]$preparedAckData.RequestId -cne $RequestId){
+            throw 'Prepared no-retry acknowledgement does not identify the exact RequestId.'
+        }
+        if($null -eq $preparedNoRetry -or $preparedNoRetry.Value -isnot [bool] -or -not [bool]$preparedNoRetry.Value){
+            throw 'Prepared no-retry acknowledgement must contain an actual Boolean true NoRetry value.'
+        }
+        if($null -eq $preparedAtProperty -or [string]::IsNullOrWhiteSpace([string]$preparedAtProperty.Value) -or
+           $null -eq $preparedTextProperty -or [string]::IsNullOrWhiteSpace([string]$preparedTextProperty.Value)){
+            throw 'Prepared no-retry acknowledgement is missing its durable preparation timestamp or acknowledgement text.'
+        }
+        try{[void][DateTime]::Parse([string]$preparedAtProperty.Value,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)}
+        catch{throw 'Prepared no-retry acknowledgement has an invalid preparation timestamp.'}
         if([int]$preparedAcknowledgements[0].Sequence -le [int]$conversationUnknown[0].Sequence -or
            [int]$preparedAcknowledgements[0].Sequence -le [int]$unknownStatus[0].Sequence){
             throw 'Prepared no-retry acknowledgement must follow the exact conversation unknown event and status.'
@@ -467,26 +494,45 @@ function Get-Qwen36UnknownOutcomeIdentityEvidence {
         throw 'A historical request can only recover from its already-durable exact global no-retry acknowledgement.'
     }
 
-    $conversationAcknowledgements=@(Get-Qwen36RequestScopedAcknowledgementRecords -Events $conversation.Events -EventType 'RequestOutcomeUnknownAcknowledged' -RequestId $RequestId -ConversationId $ConversationId -LeaseId $leaseId -DispatchId $dispatchId)
+    $conversationAcknowledgements=@(Get-Qwen36RequestScopedAcknowledgementRecords -Events $conversation.Events -EventType 'RequestOutcomeUnknownAcknowledged' -RequestId $RequestId -ConversationId $ConversationId -LeaseId $leaseId -DispatchId $dispatchId -AllowLegacyConversationRecord)
     if($conversationAcknowledgements.Count -gt 1){throw 'Duplicate conversation no-retry acknowledgement records exist for this RequestId.'}
     if($conversationAcknowledgements.Count -eq 1){
         $conversationAckData=$conversationAcknowledgements[0].Data
-        $conversationNoRetry=$null;$conversationLeaseId=$null;$conversationDispatchId=$null
+        $conversationNoRetry=$null;$conversationConversationId=$null;$conversationLeaseId=$null;$conversationDispatchId=$null
+        $conversationAcknowledgedAt=$null;$legacyRecoveryMarker=$null
         if($null -ne $conversationAckData){
             $conversationNoRetry=$conversationAckData.PSObject.Properties['NoRetry']
+            $conversationConversationId=$conversationAckData.PSObject.Properties['ConversationId']
             $conversationLeaseId=$conversationAckData.PSObject.Properties['LeaseId']
             $conversationDispatchId=$conversationAckData.PSObject.Properties['DispatchId']
+            $conversationAcknowledgedAt=$conversationAckData.PSObject.Properties['AcknowledgedAtUtc']
+            $legacyRecoveryMarker=$conversationAckData.PSObject.Properties['RecoveredFromPreparedAcknowledgement']
         }
+        $conversationAckUsesLegacySchema=($null -eq $conversationConversationId -and $null -eq $conversationLeaseId -and $null -eq $conversationDispatchId)
         if($null -eq $conversationNoRetry -or $conversationNoRetry.Value -isnot [bool] -or -not [bool]$conversationNoRetry.Value){
             throw 'Conversation no-retry acknowledgement must contain an actual Boolean true NoRetry value.'
         }
+        if($conversationAckUsesLegacySchema){
+            if($globalAcknowledgements.Count -ne 1 -or $preparedAcknowledgements.Count -ne 1 -or
+               $null -eq $legacyRecoveryMarker -or $legacyRecoveryMarker.Value -isnot [bool] -or -not [bool]$legacyRecoveryMarker.Value){
+                throw 'Legacy conversation acknowledgement requires its exact prepared intent, exact durable global acknowledgement and Boolean recovery marker.'
+            }
+        }elseif($null -eq $conversationConversationId -or $null -eq $conversationLeaseId -or $null -eq $conversationDispatchId -or
+               [string]$conversationConversationId.Value -cne $ConversationId -or
+               [string]$conversationLeaseId.Value -cne $leaseId -or [string]$conversationDispatchId.Value -cne $dispatchId){
+            throw 'New-format conversation acknowledgement must carry the exact ConversationId, LeaseId and DispatchId tuple.'
+        }
+        if([string]$conversationAckData.RequestId -cne $RequestId){
+            throw 'Conversation no-retry acknowledgement does not identify the exact RequestId.'
+        }
+        if($null -eq $conversationAcknowledgedAt -or [string]::IsNullOrWhiteSpace([string]$conversationAcknowledgedAt.Value)){
+            throw 'Conversation no-retry acknowledgement is missing its durable acknowledgement timestamp.'
+        }
+        try{[void][DateTime]::Parse([string]$conversationAcknowledgedAt.Value,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)}
+        catch{throw 'Conversation no-retry acknowledgement has an invalid acknowledgement timestamp.'}
         if($preparedAcknowledgements.Count -eq 1 -and
            [int]$preparedAcknowledgements[0].Sequence -ge [int]$conversationAcknowledgements[0].Sequence){
             throw 'The durable conversation acknowledgement must follow its exact prepared intent.'
-        }
-        if($null -eq $conversationLeaseId -or [string]$conversationLeaseId.Value -cne $leaseId -or
-           $null -eq $conversationDispatchId -or [string]$conversationDispatchId.Value -cne $dispatchId){
-            throw 'Conversation acknowledgement must carry the exact archived LeaseId and DispatchId.'
         }
         if([int]$conversationAcknowledgements[0].Sequence -le [int]$conversationUnknown[0].Sequence -or
            [int]$conversationAcknowledgements[0].Sequence -le [int]$unknownStatus[0].Sequence){

@@ -938,7 +938,7 @@ function Recover-Qwen36ConversationUnknownAcknowledgement {
                     }
                 }elseif([string]$active.Status -eq 'OutcomeUnknown' -and
                     [string]$active.RequestId -ceq $requestId -and [string]$active.ConversationId -ceq $ConversationId){
-                    Resolve-Qwen36UnknownLease -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $BasePath -ExpectedRequestId $requestId -ExpectedConversationId $ConversationId
+                    throw 'A prepared no-retry intent is not operator authorization. The exact global no-retry acknowledgement must be durably recorded through explicit confirmation before conversation recovery can continue.'
                 }elseif([string]$active.Status -ceq 'OutcomeUnknownAcknowledgementPending' -and
                     [string]$active.RequestId -ceq $requestId -and [string]$active.ConversationId -ceq $ConversationId -and
                     $null -ne $identity.GlobalAcknowledgement){
@@ -955,7 +955,7 @@ function Recover-Qwen36ConversationUnknownAcknowledgement {
                 })
                 if($finalized.Count -eq 0){
                     [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{
-                        RequestId=$requestId;LeaseId=$identity.LeaseId;DispatchId=$identity.DispatchId
+                        RequestId=$requestId;ConversationId=$ConversationId;LeaseId=$identity.LeaseId;DispatchId=$identity.DispatchId
                         AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true;RecoveredFromPreparedAcknowledgement=$true
                     }) -BasePath $BasePath)
                 }elseif($finalized.Count -ne 1){throw 'No-retry acknowledgement was concurrently duplicated; refusing to continue.'}
@@ -1643,10 +1643,13 @@ function Resolve-Qwen36ConversationUnknownOutcome {
         if($prepared.Count -gt 1){throw 'Duplicate request-scoped acknowledgement intents exist; the generation lane remains blocked.'}
         if($prepared.Count -eq 0){
             [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data ([ordered]@{
-                RequestId=$requestId;LeaseId=$identity.LeaseId;DispatchId=$identity.DispatchId
+                RequestId=$requestId;ConversationId=$ConversationId;LeaseId=$identity.LeaseId;DispatchId=$identity.DispatchId
                 PreparedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true
                 Acknowledgement='User explicitly acknowledged that the request outcome is unknown and it must not be replayed.'
             }) -BasePath $BasePath)
+        }
+        if($null -eq $identity.GlobalAcknowledgement){
+            [void](Resolve-Qwen36UnknownLease -Confirmation $Confirmation -BasePath $BasePath -ExpectedRequestId $requestId -ExpectedConversationId $ConversationId)
         }
         [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath -ExpectedRequestId $requestId)
     }finally{
