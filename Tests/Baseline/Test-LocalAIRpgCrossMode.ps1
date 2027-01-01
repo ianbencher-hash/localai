@@ -450,6 +450,33 @@ try{
             if($Remove){$Projection.Remove($FieldName)}else{$Projection[$FieldName]=$Value}
         }
     }
+    function New-CrossModeUnresolvedThreadRecord {
+        param([string]$ThreadId,[string]$Description,[string]$Status='Open',[string[]]$SourceEventIds=@('source-one'),[string]$CreatedAtUtc='2027-01-01T00:00:00Z')
+        return [ordered]@{
+            ThreadId=$ThreadId
+            Description=$Description
+            Status=$Status
+            SourceEventIds=@($SourceEventIds)
+            CreatedAtUtc=$CreatedAtUtc
+        }
+    }
+    function Write-CrossModeThreadCommit {
+        param([string]$CampaignId,[string]$Operation,[string]$ProposalId,[string]$ThreadId,[string]$Description,[string]$SourceEventId,[string]$EvidenceQuote,[string]$OperationId,[string]$BasePath)
+        $data=if($Operation -ceq 'AddUnresolvedThread'){[ordered]@{Description=$Description}}else{[ordered]@{ThreadId=$ThreadId}}
+        $proposal=[ordered]@{
+            ProposalId=$ProposalId
+            Operation=$Operation
+            Data=$data
+            SourceEventIds=@($SourceEventId)
+            EvidenceQuote=$EvidenceQuote
+        }
+        return Write-LocalAIRpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalCommitted' -Data ([ordered]@{
+            ProposalId=$ProposalId
+            Proposal=$proposal
+            ConfirmedAtUtc='2027-01-01T00:00:00Z'
+            ConfirmedBy='User'
+        }) -OperationId $OperationId -BasePath $BasePath
+    }
     Add-CrossModeNpcKnowledge -Projection $npcProjection -NpcName 'MissingBucket'
     Assert-CrossMode ($npcProjection.NpcKnowledge['MissingBucket'].Count -eq 1) 'An absent NPC bucket starts at zero and accepts the first committed item.'
     $npcProjection.NpcKnowledge['EmptyBucket']=@()
@@ -484,10 +511,17 @@ try{
             [pscustomobject]@{Label='multiple';Items=@([pscustomobject]@{ProposalId='existing-1';ThreadId='existing-1';Item='existing one'},[pscustomobject]@{ProposalId='existing-2';ThreadId='existing-2';Item='existing two'})}
         )){
             $projectionFixture=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
-            Set-CrossModeProjectionCollection -Projection $projectionFixture -FieldName $collectionCase.Field -Value $sizeCase.Items
+            $collectionItems=$sizeCase.Items
+            if($collectionCase.Field -ceq 'UnresolvedThreads'){
+                $collectionItems=New-Object System.Collections.ArrayList
+                foreach($existingThread in $sizeCase.Items){
+                    [void]$collectionItems.Add((New-CrossModeUnresolvedThreadRecord -ThreadId ([string]$existingThread.ThreadId) -Description ([string]$existingThread.Item)))
+                }
+            }
+            Set-CrossModeProjectionCollection -Projection $projectionFixture -FieldName $collectionCase.Field -Value $collectionItems
             Invoke-CrossModeProjectionCommit -Projection $projectionFixture -Operation $collectionCase.Operation
             if($collectionCase.Field.StartsWith('Credits.')){$afterCollection=$projectionFixture.Credits[$collectionCase.Field.Substring(8)]}else{$afterCollection=$projectionFixture[$collectionCase.Field]}
-            $expectedCount=$sizeCase.Items.Count
+            $expectedCount=$collectionItems.Count
             if($collectionCase.Appends){$expectedCount++}
             Assert-CrossMode ($afterCollection -is [System.Collections.IList] -and $afterCollection.Count -eq $expectedCount) ('Committed projection '+$collectionCase.Operation+' preserves '+$sizeCase.Label+' collection input.')
         }
@@ -499,22 +533,82 @@ try{
             Assert-CrossModeThrows { Invoke-CrossModeProjectionCommit -Projection $projectionFixture -Operation $collectionCase.Operation } ('Committed projection '+$collectionCase.Operation+' rejects '+$badKind+' '+$collectionCase.Field+' collection shape.')
         }
     }
+    $resolveSourceText='I inspect the sealed cargo manifest and report back.'
+    $resolveSourceEvent=[pscustomobject]@{EventId='source-one';EventType='PlayerTurnPrepared';Data=[ordered]@{PlayerText=$resolveSourceText;Actor='UserControlledDalen'}}
+    $resolveSourceEvents=@($resolveSourceEvent)
+    $resolveSourceIds=@('source-one')
+    $resolveAtUtc='2027-01-01T00:00:00Z'
     foreach($resolveCount in @(0,1,2)){
         $projectionFixture=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
         $threads=@()
-        if($resolveCount -ge 1){$threads+=@([pscustomobject]@{ThreadId='thread-one';Status='Open';SourceEventIds=@('source-one')})}
-        if($resolveCount -ge 2){$threads+=@([pscustomobject]@{ThreadId='thread-two';Status='Open';SourceEventIds=@('source-two')})}
+        if($resolveCount -ge 1){$threads+=,(New-CrossModeUnresolvedThreadRecord -ThreadId 'thread-one' -Description 'Inspect the sealed cargo manifest' -SourceEventIds @('seed-source-one'))}
+        if($resolveCount -ge 2){$threads+=,(New-CrossModeUnresolvedThreadRecord -ThreadId 'thread-two' -Description 'Check the service hatch' -SourceEventIds @('seed-source-two'))}
         $projectionFixture.UnresolvedThreads=$threads
-        if($resolveCount -eq 0){
-            $resolveProposal=[pscustomobject]@{ProposalId='resolve-zero';Operation='ResolveUnresolvedThread';Data=[pscustomobject]@{ThreadId='thread-one'};SourceEventIds=@('source-one')}
-            $resolveEvent=[pscustomobject]@{AtUtc='2027-01-01T00:00:00Z';Data=[pscustomobject]@{Proposal=$resolveProposal}}
-            Assert-CrossModeThrows { Add-LocalAIRpgProjectionCommittedChange -Projection $projectionFixture -Event $resolveEvent } 'ResolveUnresolvedThread with zero entries rejects an unknown target.'
-        }else{
-            $resolveProposal=[pscustomobject]@{ProposalId='resolve-'+$resolveCount;Operation='ResolveUnresolvedThread';Data=[pscustomobject]@{ThreadId='thread-one'};SourceEventIds=@('source-one')}
-            $resolveEvent=[pscustomobject]@{AtUtc='2027-01-01T00:00:00Z';Data=[pscustomobject]@{Proposal=$resolveProposal}}
-            Add-LocalAIRpgProjectionCommittedChange -Projection $projectionFixture -Event $resolveEvent
-            Assert-CrossMode ($projectionFixture.UnresolvedThreads -is [System.Collections.IList] -and $projectionFixture.UnresolvedThreads.Count -eq $resolveCount -and $projectionFixture.UnresolvedThreads[0].Status -ceq 'Resolved') ('ResolveUnresolvedThread preserves a '+$resolveCount+'-item collection and updates the exact target.')
+        $resolveProposal=[ordered]@{
+            ProposalId=('resolve-'+$resolveCount)
+            Operation='ResolveUnresolvedThread'
+            Data=[ordered]@{ThreadId='thread-one'}
+            SourceEventIds=$resolveSourceIds
+            EvidenceQuote=$resolveSourceText
         }
+        $resolveEvent=[pscustomobject]@{AtUtc=$resolveAtUtc;Data=[ordered]@{Proposal=$resolveProposal}}
+        if($resolveCount -eq 0){
+            $beforeThreads=ConvertTo-LocalAIRpgCompactJson -Value $projectionFixture.UnresolvedThreads
+            $validation=Test-LocalAIRpgStateProposal -Proposal $resolveProposal -Events $resolveSourceEvents -Projection $projectionFixture
+            Assert-CrossMode (-not [bool]$validation.Valid) 'ResolveUnresolvedThread validation rejects an unknown target in an empty collection.'
+            Assert-CrossModeThrows { Add-LocalAIRpgProjectionCommittedChange -Projection $projectionFixture -Event $resolveEvent } 'ResolveUnresolvedThread replay with zero entries rejects an unknown target.'
+            Assert-CrossMode ((ConvertTo-LocalAIRpgCompactJson -Value $projectionFixture.UnresolvedThreads) -ceq $beforeThreads) 'A zero-match ResolveUnresolvedThread leaves the collection unchanged.'
+        }else{
+            $targetBefore=Copy-CrossModeMap -InputObject $projectionFixture.UnresolvedThreads[0]
+            $unrelatedBefore=''
+            if($resolveCount -eq 2){$unrelatedBefore=ConvertTo-LocalAIRpgCompactJson -Value $projectionFixture.UnresolvedThreads[1]}
+            Add-LocalAIRpgProjectionCommittedChange -Projection $projectionFixture -Event $resolveEvent
+            $resolved=$projectionFixture.UnresolvedThreads[0]
+            $expectedResolved=Copy-CrossModeMap -InputObject $targetBefore
+            $expectedResolved['Status']='Resolved'
+            $expectedResolved['ResolvedAtUtc']=$resolveAtUtc
+            $expectedResolved['ResolutionSourceEventIds']=$resolveSourceIds
+            Assert-CrossMode ($projectionFixture.UnresolvedThreads -is [System.Collections.IList] -and
+                $projectionFixture.UnresolvedThreads.Count -eq $resolveCount -and
+                $resolved -is [System.Collections.Specialized.OrderedDictionary] -and
+                [string]$resolved.Status -ceq 'Resolved' -and
+                [string]$resolved.ResolvedAtUtc -ceq $resolveAtUtc -and
+                (ConvertTo-LocalAIRpgCompactJson -Value @($resolved.ResolutionSourceEventIds)) -ceq (ConvertTo-LocalAIRpgCompactJson -Value $resolveSourceIds) -and
+                (ConvertTo-LocalAIRpgCompactJson -Value $resolved) -ceq (ConvertTo-LocalAIRpgCompactJson -Value $expectedResolved)) ('ResolveUnresolvedThread preserves a '+$resolveCount+'-item collection, existing target fields, and exact resolution metadata on the ordered target.')
+            if($resolveCount -eq 2){
+                Assert-CrossMode ([string]$projectionFixture.UnresolvedThreads[1].ThreadId -ceq 'thread-two' -and
+                    (ConvertTo-LocalAIRpgCompactJson -Value $projectionFixture.UnresolvedThreads[1]) -ceq $unrelatedBefore) 'Resolving one thread leaves the unrelated ordered record, its fields and its position unchanged.'
+            }
+        }
+    }
+    foreach($resolveCase in @(
+        [pscustomobject]@{Name='one-open-one-resolved';Records=@(
+            (New-CrossModeUnresolvedThreadRecord -ThreadId 'thread-duplicate' -Description 'Open duplicate' -Status 'Open'),
+            (New-CrossModeUnresolvedThreadRecord -ThreadId 'thread-duplicate' -Description 'Already resolved duplicate' -Status 'Resolved')
+        )},
+        [pscustomobject]@{Name='duplicate-open';Records=@(
+            (New-CrossModeUnresolvedThreadRecord -ThreadId 'thread-duplicate' -Description 'Open first'),
+            (New-CrossModeUnresolvedThreadRecord -ThreadId 'thread-duplicate' -Description 'Open second')
+        )},
+        [pscustomobject]@{Name='single-resolved';Records=@(
+            (New-CrossModeUnresolvedThreadRecord -ThreadId 'thread-duplicate' -Description 'Already resolved' -Status 'Resolved')
+        )}
+    )){
+        $projectionFixture=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+        $projectionFixture.UnresolvedThreads=@($resolveCase.Records)
+        $beforeThreads=ConvertTo-LocalAIRpgCompactJson -Value $projectionFixture.UnresolvedThreads
+        $resolveProposal=[ordered]@{
+            ProposalId=('reject-'+$resolveCase.Name)
+            Operation='ResolveUnresolvedThread'
+            Data=[ordered]@{ThreadId='thread-duplicate'}
+            SourceEventIds=$resolveSourceIds
+            EvidenceQuote=$resolveSourceText
+        }
+        $resolveEvent=[pscustomobject]@{AtUtc=$resolveAtUtc;Data=[ordered]@{Proposal=$resolveProposal}}
+        $validation=Test-LocalAIRpgStateProposal -Proposal $resolveProposal -Events $resolveSourceEvents -Projection $projectionFixture
+        Assert-CrossMode (-not [bool]$validation.Valid) ('ResolveUnresolvedThread proposal validation rejects '+$resolveCase.Name+' identity state.')
+        Assert-CrossModeThrows { Add-LocalAIRpgProjectionCommittedChange -Projection $projectionFixture -Event $resolveEvent } ('ResolveUnresolvedThread replay rejects '+$resolveCase.Name+' identity state.')
+        Assert-CrossMode ((ConvertTo-LocalAIRpgCompactJson -Value $projectionFixture.UnresolvedThreads) -ceq $beforeThreads) ('Rejected '+$resolveCase.Name+' identity leaves every thread record and field unchanged.')
     }
     foreach($resolveKind in @('missing','null','scalar')){
         $projectionFixture=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
@@ -522,6 +616,64 @@ try{
         $resolveProposal=[pscustomobject]@{ProposalId='resolve-one';Operation='ResolveUnresolvedThread';Data=[pscustomobject]@{ThreadId='thread-one'};SourceEventIds=@('source-one')}
         $resolveEvent=[pscustomobject]@{AtUtc='2027-01-01T00:00:00Z';Data=[pscustomobject]@{Proposal=$resolveProposal}}
         Assert-CrossModeThrows { Add-LocalAIRpgProjectionCommittedChange -Projection $projectionFixture -Event $resolveEvent } ('ResolveUnresolvedThread rejects '+$resolveKind+' UnresolvedThreads collection shape.')
+    }
+    foreach($commitCase in @(
+        [pscustomobject]@{Name='zero-target';AddFirst=$false;ResolveFirst=$false;AddDuplicate=$false},
+        [pscustomobject]@{Name='single-resolved';AddFirst=$true;ResolveFirst=$true;AddDuplicate=$false},
+        [pscustomobject]@{Name='duplicate-open';AddFirst=$true;ResolveFirst=$false;AddDuplicate=$true},
+        [pscustomobject]@{Name='one-open-one-resolved';AddFirst=$true;ResolveFirst=$true;AddDuplicate=$true}
+    )){
+        $commitCampaign=New-LocalAIRpgCampaign -CampaignName ('Resolve commit boundary '+$commitCase.Name) -ConversationId ('resolve-commit-'+$commitCase.Name+'-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot
+        $commitSourceText='I inspect the sealed cargo manifest and report back.'
+        $commitSource=Write-LocalAIRpgCampaignEvent -CampaignId $commitCampaign.Metadata.CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{
+            TurnId=('resolve-commit-'+$commitCase.Name)
+            PlayerText=$commitSourceText
+            Actor='UserControlledDalen'
+        }) -OperationId ('resolve-commit-source-'+$commitCase.Name) -BasePath $tempRoot
+        $commitThreadId=[Guid]::NewGuid().ToString('N')
+        if($commitCase.AddFirst){
+            [void](Write-CrossModeThreadCommit -CampaignId $commitCampaign.Metadata.CampaignId -Operation 'AddUnresolvedThread' -ProposalId $commitThreadId -ThreadId $commitThreadId -Description 'inspect the sealed cargo manifest' -SourceEventId ([string]$commitSource.EventId) -EvidenceQuote 'I inspect the sealed cargo manifest' -OperationId ('resolve-commit-add-first-'+$commitCase.Name) -BasePath $tempRoot)
+        }
+        if($commitCase.ResolveFirst){
+            [void](Write-CrossModeThreadCommit -CampaignId $commitCampaign.Metadata.CampaignId -Operation 'ResolveUnresolvedThread' -ProposalId ([Guid]::NewGuid().ToString('N')) -ThreadId $commitThreadId -Description '' -SourceEventId ([string]$commitSource.EventId) -EvidenceQuote $commitSourceText -OperationId ('resolve-commit-resolve-first-'+$commitCase.Name) -BasePath $tempRoot)
+        }
+        if($commitCase.AddDuplicate){
+            [void](Write-CrossModeThreadCommit -CampaignId $commitCampaign.Metadata.CampaignId -Operation 'AddUnresolvedThread' -ProposalId $commitThreadId -ThreadId $commitThreadId -Description 'inspect the sealed cargo manifest again' -SourceEventId ([string]$commitSource.EventId) -EvidenceQuote 'I inspect the sealed cargo manifest' -OperationId ('resolve-commit-add-duplicate-'+$commitCase.Name) -BasePath $tempRoot)
+        }
+        $beforeRejectedCommit=Get-LocalAIRpgCampaign -CampaignId $commitCampaign.Metadata.CampaignId -BasePath $tempRoot
+        $beforeRejectedThreads=ConvertTo-LocalAIRpgCompactJson -Value $beforeRejectedCommit.Projection.UnresolvedThreads
+        $beforeRejectedEventCount=$beforeRejectedCommit.Events.Count
+        $rejectedResolveId=[Guid]::NewGuid().ToString('N')
+        $rejectedResolveProposal=[ordered]@{
+            ProposalId=$rejectedResolveId
+            Operation='ResolveUnresolvedThread'
+            Data=[ordered]@{ThreadId=$commitThreadId}
+            SourceEventIds=@([string]$commitSource.EventId)
+            EvidenceQuote=$commitSourceText
+        }
+        $rejectedResolveData=[ordered]@{
+            ProposalId=$rejectedResolveId
+            Proposal=$rejectedResolveProposal
+            ConfirmedAtUtc='2027-01-01T00:00:00Z'
+            ConfirmedBy='User'
+        }
+        Assert-CrossModeThrows {
+            Write-LocalAIRpgCampaignEvent -CampaignId $commitCampaign.Metadata.CampaignId -EventType 'StateProposalCommitted' -Data $rejectedResolveData -OperationId ('resolve-commit-rejected-'+$commitCase.Name) -BasePath $tempRoot
+        } ('The locked commit preflight rejects '+$commitCase.Name+' target identity before appending the committed event.')
+        $afterRejectedCommit=Get-LocalAIRpgCampaign -CampaignId $commitCampaign.Metadata.CampaignId -BasePath $tempRoot
+        Assert-CrossMode ($afterRejectedCommit.Events.Count -eq $beforeRejectedEventCount -and
+            @($afterRejectedCommit.Events|Where-Object{$_.EventType -eq 'StateProposalCommitted' -and [string]$_.Data.ProposalId -ceq $rejectedResolveId}).Count -eq 0 -and
+            (ConvertTo-LocalAIRpgCompactJson -Value $afterRejectedCommit.Projection.UnresolvedThreads) -ceq $beforeRejectedThreads) ('Rejected '+$commitCase.Name+' commit leaves the event ledger and every thread record unchanged.')
+
+        # Bypass the commit writer only to simulate a malformed historical ledger.
+        # Event replay must independently reject the same target before mutation.
+        $commitPaths=Get-LocalAIRpgCampaignPaths -CampaignId $commitCampaign.Metadata.CampaignId -BasePath $tempRoot
+        $cacheBeforeReplay=[Convert]::ToBase64String([IO.File]::ReadAllBytes($commitPaths.ProjectionPath))
+        [void](Write-LocalAIRpgAppendOnlyEvent -Path $commitPaths.EventsPath -EventType 'StateProposalCommitted' -Data $rejectedResolveData)
+        $replayRejected=$false
+        try{[void](Get-LocalAIRpgCampaign -CampaignId $commitCampaign.Metadata.CampaignId -BasePath $tempRoot)}catch{$replayRejected=$true}
+        $cacheAfterReplay=[Convert]::ToBase64String([IO.File]::ReadAllBytes($commitPaths.ProjectionPath))
+        Assert-CrossMode ($replayRejected -and $cacheAfterReplay -ceq $cacheBeforeReplay) ('Ledger replay independently rejects '+$commitCase.Name+' target identity and does not overwrite the last valid projection cache.')
     }
     foreach($pendingKind in @('missing','null','scalar')){
         $projectionFixture=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
@@ -757,6 +909,88 @@ try{
     $qwenSummary=ConvertTo-Json -InputObject (Get-CrossModeProjectionSummary -Campaign $confirmedQwen) -Depth 32 -Compress
     $legacySummary=ConvertTo-Json -InputObject (Get-CrossModeProjectionSummary -Campaign $confirmedLegacy) -Depth 32 -Compress
     Assert-CrossMode ($qwenSummary -ceq $legacySummary) 'Qwen and Legacy produce equivalent confirmed canonical projections.'
+
+    # Persist the complete unresolved-thread lifecycle through the shared event ledger
+    # for both Qwen and Legacy, then prove a missing projection cache is rebuildable.
+    foreach($modeCase in @(
+        [pscustomobject]@{Mode='Qwen';CampaignId=[string]$qwenCampaign.Metadata.CampaignId},
+        [pscustomobject]@{Mode='Legacy';CampaignId=[string]$legacyCampaign.Metadata.CampaignId}
+    )){
+        $threadSourceText='I inspect the sealed cargo manifest and leave the damaged service hatch for later.'
+        $threadSource=Write-LocalAIRpgCampaignEvent -CampaignId $modeCase.CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{
+            TurnId=('thread-lifecycle-'+$modeCase.Mode)
+            PlayerText=$threadSourceText
+            Actor='UserControlledDalen'
+            ActorId='Dalen'
+        }) -OperationId ('thread-lifecycle-source-'+$modeCase.Mode) -BasePath $tempRoot
+        $primaryThreadProposalId=[Guid]::NewGuid().ToString('N')
+        $primaryAdd=Store-LocalAIRpgStateProposal -CampaignId $modeCase.CampaignId -Proposal ([ordered]@{
+            Operation='AddUnresolvedThread'
+            Data=[ordered]@{Description='inspect the sealed cargo manifest'}
+            SourceEventIds=@([string]$threadSource.EventId)
+            EvidenceQuote='I inspect the sealed cargo manifest'
+        }) -ProposalId $primaryThreadProposalId -BasePath $tempRoot
+        $primaryAddBeforeConfirm=Get-LocalAIRpgCampaign -CampaignId $modeCase.CampaignId -BasePath $tempRoot
+        Assert-CrossMode ($primaryAdd.Status -ceq 'PendingConfirmation' -and
+            @($primaryAddBeforeConfirm.Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $primaryThreadProposalId}).Count -eq 1) ($modeCase.Mode+' AddUnresolvedThread is durably stored once before confirmation.')
+        $primaryAddConfirmed=Confirm-LocalAIRpgStateProposal -CampaignId $modeCase.CampaignId -ProposalId $primaryThreadProposalId -Confirmation 'CONFIRM' -BasePath $tempRoot
+        $primaryOpen=@($primaryAddConfirmed.Projection.UnresolvedThreads|Where-Object{[string]$_.ThreadId -ceq $primaryThreadProposalId})
+        Assert-CrossMode ($primaryOpen.Count -eq 1 -and $primaryOpen[0] -is [System.Collections.Specialized.OrderedDictionary] -and
+            [string]$primaryOpen[0].Status -ceq 'Open' -and
+            (ConvertTo-LocalAIRpgCompactJson -Value @($primaryOpen[0].SourceEventIds)) -ceq (ConvertTo-LocalAIRpgCompactJson -Value @([string]$threadSource.EventId)) -and
+            @($primaryAddConfirmed.Events|Where-Object{$_.EventType -eq 'StateProposalCommitted' -and [string]$_.Data.ProposalId -ceq $primaryThreadProposalId}).Count -eq 1) ($modeCase.Mode+' AddUnresolvedThread confirmation creates one canonical ordered open record with exact source attribution.')
+
+        $unrelatedThreadProposalId=[Guid]::NewGuid().ToString('N')
+        $unrelatedAdd=Store-LocalAIRpgStateProposal -CampaignId $modeCase.CampaignId -Proposal ([ordered]@{
+            Operation='AddUnresolvedThread'
+            Data=[ordered]@{Description='the damaged service hatch'}
+            SourceEventIds=@([string]$threadSource.EventId)
+            EvidenceQuote='the damaged service hatch'
+        }) -ProposalId $unrelatedThreadProposalId -BasePath $tempRoot
+        $unrelatedAddConfirmed=Confirm-LocalAIRpgStateProposal -CampaignId $modeCase.CampaignId -ProposalId $unrelatedThreadProposalId -Confirmation 'CONFIRM' -BasePath $tempRoot
+        $unrelatedBefore=ConvertTo-LocalAIRpgCompactJson -Value $unrelatedAddConfirmed.Projection.UnresolvedThreads[1]
+        $orderedThreadIdsBefore=@($unrelatedAddConfirmed.Projection.UnresolvedThreads|ForEach-Object{[string]$_.ThreadId})
+
+        $resolveProposalId=[Guid]::NewGuid().ToString('N')
+        $resolveStored=Store-LocalAIRpgStateProposal -CampaignId $modeCase.CampaignId -Proposal ([ordered]@{
+            Operation='ResolveUnresolvedThread'
+            Data=[ordered]@{ThreadId=$primaryThreadProposalId}
+            SourceEventIds=@([string]$threadSource.EventId)
+            EvidenceQuote='I inspect the sealed cargo manifest'
+        }) -ProposalId $resolveProposalId -BasePath $tempRoot
+        Assert-CrossMode ($resolveStored.Status -ceq 'PendingConfirmation') ($modeCase.Mode+' ResolveUnresolvedThread is stored as a pending proposal after the exact open target is found.')
+        [void](Confirm-LocalAIRpgStateProposal -CampaignId $modeCase.CampaignId -ProposalId $resolveProposalId -Confirmation 'CONFIRM' -BasePath $tempRoot)
+        $resolvedCampaign=Get-LocalAIRpgCampaign -CampaignId $modeCase.CampaignId -BasePath $tempRoot
+        $resolveCommit=@($resolvedCampaign.Events|Where-Object{$_.EventType -eq 'StateProposalCommitted' -and [string]$_.Data.ProposalId -ceq $resolveProposalId})
+        $resolvedTarget=@($resolvedCampaign.Projection.UnresolvedThreads|Where-Object{[string]$_.ThreadId -ceq $primaryThreadProposalId})
+        $unrelatedAfter=@($resolvedCampaign.Projection.UnresolvedThreads|Where-Object{[string]$_.ThreadId -ceq $unrelatedThreadProposalId})
+        Assert-CrossMode ($resolveCommit.Count -eq 1 -and $resolvedTarget.Count -eq 1 -and
+            [string]$resolvedTarget[0].Status -ceq 'Resolved' -and
+            [string]$resolvedTarget[0].ResolvedAtUtc -ceq [string]$resolveCommit[0].AtUtc -and
+            (ConvertTo-LocalAIRpgCompactJson -Value @($resolvedTarget[0].ResolutionSourceEventIds)) -ceq (ConvertTo-LocalAIRpgCompactJson -Value @([string]$threadSource.EventId))) ($modeCase.Mode+' resolve commit records one exact timestamp and exact ResolutionSourceEventIds.')
+        Assert-CrossMode ($resolvedCampaign.Projection.UnresolvedThreads.Count -eq 2 -and
+            (ConvertTo-LocalAIRpgCompactJson -Value $unrelatedAfter[0]) -ceq $unrelatedBefore -and
+            (ConvertTo-LocalAIRpgCompactJson -Value @($resolvedCampaign.Projection.UnresolvedThreads|ForEach-Object{[string]$_.ThreadId})) -ceq (ConvertTo-LocalAIRpgCompactJson -Value $orderedThreadIdsBefore)) ($modeCase.Mode+' resolve changes only the target and preserves unrelated record content and ordering.')
+        Assert-CrossMode (@($resolvedCampaign.Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $resolveProposalId}).Count -eq 1) ($modeCase.Mode+' resolve proposal identity has exactly one durable stored event.')
+        foreach($proposalIdentity in @($primaryThreadProposalId,$unrelatedThreadProposalId,$resolveProposalId)){
+            Assert-CrossMode (@($resolvedCampaign.Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $proposalIdentity}).Count -eq 1 -and
+                @($resolvedCampaign.Events|Where-Object{$_.EventType -eq 'StateProposalCommitted' -and [string]$_.Data.ProposalId -ceq $proposalIdentity}).Count -eq 1) ($modeCase.Mode+' proposal '+$proposalIdentity+' has exactly one durable stored event and one committed event.')
+        }
+        $threadPaths=Get-LocalAIRpgCampaignPaths -CampaignId $modeCase.CampaignId -BasePath $tempRoot
+        [void](Save-LocalAIRpgCampaignProjection -CampaignId $modeCase.CampaignId -BasePath $tempRoot)
+        Assert-CrossMode ((Get-LocalAIRpgCampaign -CampaignId $modeCase.CampaignId -BasePath $tempRoot).ProjectionFreshness -ceq 'Fresh') ($modeCase.Mode+' resolved projection cache is fresh before reconstruction test.')
+        Remove-Item -LiteralPath $threadPaths.ProjectionPath -Force
+        $rebuiltMissingCache=Get-LocalAIRpgCampaign -CampaignId $modeCase.CampaignId -BasePath $tempRoot
+        $rebuiltTarget=@($rebuiltMissingCache.Projection.UnresolvedThreads|Where-Object{[string]$_.ThreadId -ceq $primaryThreadProposalId})
+        Assert-CrossMode ($rebuiltMissingCache.ProjectionFreshness -ceq 'Missing' -and $rebuiltTarget.Count -eq 1 -and
+            [string]$rebuiltTarget[0].Status -ceq 'Resolved' -and
+            [string]$rebuiltTarget[0].ResolvedAtUtc -ceq [string]$resolveCommit[0].AtUtc -and
+            (ConvertTo-LocalAIRpgCompactJson -Value @($rebuiltTarget[0].ResolutionSourceEventIds)) -ceq (ConvertTo-LocalAIRpgCompactJson -Value @([string]$threadSource.EventId))) ($modeCase.Mode+' missing-cache reconstruction replays the resolved state and exact source attribution from the ledger.')
+        [void](Save-LocalAIRpgCampaignProjection -CampaignId $modeCase.CampaignId -BasePath $tempRoot)
+        $rebuiltFresh=Get-LocalAIRpgCampaign -CampaignId $modeCase.CampaignId -BasePath $tempRoot
+        Assert-CrossMode ($rebuiltFresh.ProjectionFreshness -ceq 'Fresh' -and
+            [string]$rebuiltFresh.Projection.UnresolvedThreads[0].Status -ceq 'Resolved') ($modeCase.Mode+' rebuilt projection cache is fresh and retains the committed resolution.')
+    }
 
     $desk=Get-LocalAIRpgCampaignDesk -CampaignId $qwenCampaign.Metadata.CampaignId -BasePath $tempRoot
     $journal=Get-LocalAIRpgSessionJournal -CampaignId $qwenCampaign.Metadata.CampaignId -BasePath $tempRoot

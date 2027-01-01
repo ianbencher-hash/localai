@@ -140,6 +140,33 @@ function Test-LocalAIRpgHasField {
     if($Object -is [System.Collections.IDictionary]){return [bool]$Object.Contains($Name)}
     return ($null -ne $Object.PSObject.Properties[$Name])
 }
+
+function Get-LocalAIRpgUnresolvedThreadTarget {
+    param([Parameter(Mandatory=$true)]$Projection,[Parameter(Mandatory=$true)][string]$ThreadId)
+    if([string]::IsNullOrWhiteSpace($ThreadId)){throw 'ResolveUnresolvedThread ThreadId is required.'}
+    $threadsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'UnresolvedThreads' -AllowEmpty
+    $matchingThreadRecords=New-Object System.Collections.ArrayList
+    foreach($thread in $threadsField.Value){
+        if($null -eq $thread -or $thread -isnot [System.Collections.Specialized.OrderedDictionary]){
+            throw 'UnresolvedThreads entries must use the canonical ordered-dictionary record shape.'
+        }
+        if(-not $thread.Contains('ThreadId') -or [string]::IsNullOrWhiteSpace([string]$thread['ThreadId'])){
+            throw 'UnresolvedThreads record is missing its canonical ThreadId.'
+        }
+        if(-not $thread.Contains('Status')){
+            throw ('UnresolvedThreads record is missing Status: '+[string]$thread['ThreadId'])
+        }
+        if([string]$thread['ThreadId'] -ceq $ThreadId){[void]$matchingThreadRecords.Add($thread)}
+    }
+    if($matchingThreadRecords.Count -ne 1){
+        throw ('ResolveUnresolvedThread must match exactly one total record for ThreadId '+$ThreadId+'; matches='+[string]$matchingThreadRecords.Count)
+    }
+    $target=$matchingThreadRecords[0]
+    if([string]$target['Status'] -cne 'Open'){
+        throw ('ResolveUnresolvedThread target is not Open: '+$ThreadId)
+    }
+    return $target
+}
 function ConvertTo-LocalAIRpgDecimal {
     param([Parameter(Mandatory=$true)]$Value,[Parameter(Mandatory=$true)][string]$FieldName)
     if($null -eq $Value){throw ($FieldName+' is required.')}
@@ -190,7 +217,7 @@ function Test-LocalAIRpgTextEvidence {
 }
 function Get-LocalAIRpgAuthoritativePlayerSource {
     param([Parameter(Mandatory=$true)][AllowEmptyCollection()][array]$Events,[Parameter(Mandatory=$true)][string]$EvidenceQuote)
-    $matches=New-Object System.Collections.ArrayList
+    $matchingThreadRecords=New-Object System.Collections.ArrayList
     foreach($event in $Events){
         if([string](Get-LocalAIRpgField -Object $event -Name 'EventType' -Default '') -cne 'PlayerTurnPrepared'){continue}
         $playerText=[string](Get-LocalAIRpgField -Object $event.Data -Name 'PlayerText' -Default '')
@@ -199,9 +226,9 @@ function Get-LocalAIRpgAuthoritativePlayerSource {
         $actorId=[string](Get-LocalAIRpgField -Object $event.Data -Name 'ActorId' -Default '')
         if(-not [string]::IsNullOrWhiteSpace($actor) -and $actor -notin @('Dalen','UserControlledDalen','Player','User','UserControlledPlayer')){continue}
         if(-not [string]::IsNullOrWhiteSpace($actorId) -and $actorId -notin @('Dalen','Player')){continue}
-        [void]$matches.Add($event)
+        [void]$matchingThreadRecords.Add($event)
     }
-    if($matches.Count -eq 1){return $matches[0]}
+    if($matchingThreadRecords.Count -eq 1){return $matchingThreadRecords[0]}
     return $null
 }
 
@@ -365,12 +392,8 @@ function Test-LocalAIRpgStateProposal {
             }
             'ResolveUnresolvedThread' {
                 $tid=[string](Get-LocalAIRpgField $data 'ThreadId' '')
-                $threadsField=$null
-                try{$threadsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'UnresolvedThreads' -AllowEmpty}
+                try{[void](Get-LocalAIRpgUnresolvedThreadTarget -Projection $Projection -ThreadId $tid)}
                 catch{[void]$errors.Add($_.Exception.Message)}
-                $matchingOpenThreads=@()
-                if($null -ne $threadsField){$matchingOpenThreads=@($threadsField.Value|Where-Object{[string]$_.ThreadId -ceq $tid -and [string]$_.Status -eq 'Open'})}
-                if([string]::IsNullOrWhiteSpace($tid) -or $matchingOpenThreads.Count -ne 1){[void]$errors.Add('An existing open ThreadId is required.')}
             }
             'RecordFact' {
                 $factText=[string](Get-LocalAIRpgField $data 'FactText' '')
@@ -448,9 +471,10 @@ function Add-LocalAIRpgProjectionCommittedChange {
         'ResolveUnresolvedThread' {
             $itemsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'UnresolvedThreads' -AllowEmpty
             $items=@($itemsField.Value)
-            $matches=@($items|Where-Object{[string]$_.ThreadId -ceq [string]$d.ThreadId -and [string]$_.Status -ceq 'Open'})
-            if($matches.Count -ne 1){throw ('ResolveUnresolvedThread must target exactly one open thread: '+[string]$d.ThreadId)}
-            foreach($thread in $items){if([string]$thread.ThreadId -ceq [string]$d.ThreadId){$thread.Status='Resolved';$thread.ResolvedAtUtc=$at;$thread.ResolutionSourceEventIds=$sources}}
+            $target=Get-LocalAIRpgUnresolvedThreadTarget -Projection $Projection -ThreadId ([string]$d.ThreadId)
+            $target['Status']='Resolved'
+            $target['ResolvedAtUtc']=$at
+            $target['ResolutionSourceEventIds']=$sources
             $Projection.UnresolvedThreads=$items
         }
         'RecordFact' {
@@ -517,8 +541,8 @@ function Get-LocalAIRpgCampaignProjection {
                 $proposalId=[string]$d.ProposalId
                 $pendingField=Get-LocalAIRpgCollectionField -Object $p -Name 'PendingProposals' -AllowEmpty
                 $pendingItems=@($pendingField.Value)
-                $matches=@($pendingItems|Where-Object{[string]$_.ProposalId -ceq $proposalId -and [string]$_.Status -ceq 'PendingConfirmation'})
-                if($matches.Count -ne 1){throw ('StateProposalRejected must target exactly one pending proposal: '+$proposalId)}
+                $matchingThreadRecords=@($pendingItems|Where-Object{[string]$_.ProposalId -ceq $proposalId -and [string]$_.Status -ceq 'PendingConfirmation'})
+                if($matchingThreadRecords.Count -ne 1){throw ('StateProposalRejected must target exactly one pending proposal: '+$proposalId)}
                 for($i=0;$i -lt $pendingItems.Count;$i++){if([string]$pendingItems[$i].ProposalId -ceq $proposalId){$pendingItems[$i].Status='Rejected';$pendingItems[$i].StatusReason=[string]$d.Reason;$pendingItems[$i].UpdatedAtUtc=[string]$e.AtUtc}}
                 $p.PendingProposals=$pendingItems
             }
@@ -542,14 +566,25 @@ function Write-LocalAIRpgCampaignEvent {
         if(-not [string]::IsNullOrWhiteSpace($OperationId)){
             $payload.OperationId=$OperationId
             $hash=Get-LocalAIRpgSha256Text -Text (ConvertTo-LocalAIRpgCompactJson -Value $payload)
-            $matches=@(Read-LocalAIRpgEventLog -Path $paths.EventsPath|Where-Object{[string](Get-LocalAIRpgField $_.Data 'OperationId' '') -ceq $OperationId})
-            if($matches.Count -gt 0){
-                $prior=$matches[0];$priorData=[ordered]@{}
+            $matchingThreadRecords=@(Read-LocalAIRpgEventLog -Path $paths.EventsPath|Where-Object{[string](Get-LocalAIRpgField $_.Data 'OperationId' '') -ceq $OperationId})
+            if($matchingThreadRecords.Count -gt 0){
+                $prior=$matchingThreadRecords[0];$priorData=[ordered]@{}
                 foreach($k in $prior.Data.PSObject.Properties){if($k.Name -cne 'OperationPayloadSha256'){$priorData[$k.Name]=$k.Value}}
                 if([string]$prior.EventType -cne $EventType -or (Get-LocalAIRpgSha256Text -Text (ConvertTo-LocalAIRpgCompactJson -Value $priorData)) -cne $hash){throw ('OperationId reused with different campaign data: '+$OperationId)}
                 return $prior
             }
             $payload.OperationPayloadSha256=$hash
+        }
+        if([string]$EventType -eq 'StateProposalCommitted'){
+            $committedProposal=Get-LocalAIRpgField -Object $payload -Name 'Proposal' -Default $null
+            $committedOperation=[string](Get-LocalAIRpgField -Object $committedProposal -Name 'Operation' -Default '')
+            if($committedOperation -eq 'ResolveUnresolvedThread'){
+                $beforeCommit=Get-LocalAIRpgCampaignProjection -CampaignId $CampaignId -MetadataPath $paths.MetadataPath -EventsPath $paths.EventsPath
+                $commitValidation=Test-LocalAIRpgStateProposal -Proposal $committedProposal -Events $beforeCommit.Events -Projection $beforeCommit.Projection
+                if(-not [bool]$commitValidation.Valid){
+                    throw ('ResolveUnresolvedThread commit preflight rejected the current target identity: '+(@($commitValidation.Errors)-join '; '))
+                }
+            }
         }
         $event=Write-LocalAIRpgAppendOnlyEvent -Path $paths.EventsPath -EventType $EventType -Data $payload
         $rebuilt=Get-LocalAIRpgCampaignProjection -CampaignId $CampaignId -MetadataPath $paths.MetadataPath -EventsPath $paths.EventsPath
@@ -579,10 +614,10 @@ function Write-LocalAIRpgExecutionEvent {
         else{foreach($property in $Data.PSObject.Properties){$payload[[string]$property.Name]=$property.Value}}
         $payload.OperationId=$OperationId
         $operationHash=Get-LocalAIRpgSha256Text -Text (ConvertTo-LocalAIRpgCompactJson -Value $payload)
-        $matches=@(Read-LocalAIRpgEventLog -Path $paths.ExecutionPath|Where-Object{[string](Get-LocalAIRpgField -Object $_.Data -Name 'OperationId' -Default '') -ceq $OperationId})
-        if($matches.Count -gt 1){throw ('Execution OperationId appears more than once: '+$OperationId)}
-        if($matches.Count -eq 1){
-            $prior=$matches[0]
+        $matchingThreadRecords=@(Read-LocalAIRpgEventLog -Path $paths.ExecutionPath|Where-Object{[string](Get-LocalAIRpgField -Object $_.Data -Name 'OperationId' -Default '') -ceq $OperationId})
+        if($matchingThreadRecords.Count -gt 1){throw ('Execution OperationId appears more than once: '+$OperationId)}
+        if($matchingThreadRecords.Count -eq 1){
+            $prior=$matchingThreadRecords[0]
             $priorData=[ordered]@{}
             foreach($property in $prior.Data.PSObject.Properties){if($property.Name -cne 'OperationPayloadSha256'){$priorData[$property.Name]=$property.Value}}
             if([string]$prior.EventType -cne $EventType -or (Get-LocalAIRpgSha256Text -Text (ConvertTo-LocalAIRpgCompactJson -Value $priorData)) -cne $operationHash){throw ('Execution OperationId reused with different data: '+$OperationId)}
@@ -779,14 +814,14 @@ function Store-LocalAIRpgStateProposal {
             $existing=$existingEvents[0].Data.Proposal
             $existingSourceIds=Get-LocalAIRpgCollectionField -Object $existing -Name 'SourceEventIds' -AllowEmpty
             $existingErrors=Get-LocalAIRpgCollectionField -Object $existing -Name 'ValidationErrors' -AllowEmpty
-            $matchesCurrentSourceShape=(
+            $matchingThreadRecordsCurrentSourceShape=(
                 [string]::IsNullOrEmpty($requestedSourceShapeError) -or
                 @($existingErrors.Value|Where-Object{[string]$_ -ceq $requestedSourceShapeError}).Count -gt 0
             )
             # a7c44 persisted a missing SourceEventIds field as an empty array and
             # the legacy validator error. Accept only that exact Invalid record shape;
             # explicit null/scalar inputs and all other legacy records remain distinct.
-            $matchesLegacyMissingSourceShape=(
+            $matchingThreadRecordsLegacyMissingSourceShape=(
                 (-not [bool]$requestedSourceField.Exists) -and
                 $requestedSources.Count -eq 0 -and
                 [string]$existing.Status -ceq 'Invalid' -and
@@ -794,7 +829,7 @@ function Store-LocalAIRpgStateProposal {
                 @($existingErrors.Value|Where-Object{[string]$_ -ceq 'At least one source event ID is required.'}).Count -eq 1 -and
                 @($existingErrors.Value).Count -eq 1
             )
-            $sourceShapeMatches=($matchesCurrentSourceShape -or $matchesLegacyMissingSourceShape)
+            $sourceShapeMatches=($matchingThreadRecordsCurrentSourceShape -or $matchingThreadRecordsLegacyMissingSourceShape)
             if(-not $sourceShapeMatches -or
                [string]$existing.Operation -cne $requestedOperation -or
                (ConvertTo-LocalAIRpgCompactJson -Value $existing.Data) -cne (ConvertTo-LocalAIRpgCompactJson -Value $requestedData) -or
@@ -815,9 +850,9 @@ function Confirm-LocalAIRpgStateProposal {
     param([string]$CampaignId,[string]$ProposalId,[string]$Confirmation,[string]$BasePath='')
     if($Confirmation -cne 'CONFIRM'){throw 'Type exactly CONFIRM to apply this proposal.'}
     $c=Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-    $matches=@($c.Projection.PendingProposals|Where-Object{[string]$_.ProposalId -ceq $ProposalId -and [string]$_.Status -eq 'PendingConfirmation'})
-    if($matches.Count -ne 1){throw 'No valid pending proposal with that ID exists.'}
-    $p=$matches[0];$v=Test-LocalAIRpgStateProposal -Proposal ([ordered]@{Operation=$p.Operation;Data=$p.Data;SourceEventIds=$p.SourceEventIds;EvidenceQuote=$p.EvidenceQuote}) -Events $c.Events -Projection $c.Projection
+    $matchingThreadRecords=@($c.Projection.PendingProposals|Where-Object{[string]$_.ProposalId -ceq $ProposalId -and [string]$_.Status -eq 'PendingConfirmation'})
+    if($matchingThreadRecords.Count -ne 1){throw 'No valid pending proposal with that ID exists.'}
+    $p=$matchingThreadRecords[0];$v=Test-LocalAIRpgStateProposal -Proposal ([ordered]@{Operation=$p.Operation;Data=$p.Data;SourceEventIds=$p.SourceEventIds;EvidenceQuote=$p.EvidenceQuote}) -Events $c.Events -Projection $c.Projection
     if(-not $v.Valid){throw ('Proposal no longer passes deterministic validation: '+(@($v.Errors)-join '; '))}
     [void](Write-LocalAIRpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalCommitted' -Data ([ordered]@{ProposalId=$ProposalId;Proposal=$p;ConfirmedAtUtc=[DateTime]::UtcNow.ToString('o');ConfirmedBy='User'}) -OperationId ('proposal-committed-'+$ProposalId) -BasePath $BasePath)
     Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
