@@ -15,59 +15,37 @@
 
 ### Current queue and gate state
 
-#### Issue #45 — CI attempt failed; Implementation diagnosis only
+#### Issue #45 — diagnosis accepted; second Implementation slot queued
 
 - **Purpose:** Qwen3.6 abandoned interactive lease recovery and RPG state reconciliation, especially Phase A/Phase B acknowledgement boundaries, exact identity fencing and safe admission.
 - **Branch:** `v016-lease-legacy-admission-compat-2027-01-01`
-- **Exact source / tag target:** `5b6ce0e86ed4d48c29e554a76628de29e0568cff`
-- **Sole parent:** `164b7252a446d44b17e0101931ffa4f0698b3eef`
-- **Annotated tag:** `v0.1.6-pm-ci-20270101-22`
-- **Tag object:** `af35ae42effc1db897b71aca7c868519faedae39`
-- **Push run:** [#53142839517](https://github.com/ianbencher-hash/localai/actions/runs/53142839517), attempt 1; workflow `.github/workflows/test-rpg-demo-v016.yml`, ID 475631629; job `windows-powershell-51`, ID 164564282110.
+- **Exact source:** `5b6ce0e86ed4d48c29e554a76628de29e0568cff`
+- **Previous parent:** `164b7252a446d44b17e0101931ffa4f0698b3eef`.
+- **Failed immutable annotated tag:** `v0.1.6-pm-ci-20270101-22`; tag object `af35ae42effc1db897b71aca7c868519faedae39`, targeting the exact source.
+- **Failed push run:** [#53142839517](https://github.com/ianbencher-hash/localai/actions/runs/53142839517), attempt 1; workflow `.github/workflows/test-rpg-demo-v016.yml`, ID 475631629; job `windows-powershell-51`, ID 164564282110.
 - **Original five-path order:** [#8274687615](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8274687615); **test-only correction order:** [#8280930554](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280930554).
-- **Implementation handoff:** [#8281074175](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281074175); **PM preliminary check:** [#8281153341](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281153341); **Engineering static PASS:** [#8281347354](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281347354); **PM formal preflight PASS:** [#8281456816](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281456816).
-- **Latest PM CI audit / diagnosis-only order:** [#8281777096](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281777096).
+- **Implementation handoff:** [#8281074175](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281074175); **PM preliminary check:** [#8281153341](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281153341); **Engineering static PASS:** [#8281347354](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281347354); **PM formal preflight:** [#8281456816](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281456816).
+- **CI audit / diagnosis-only commission:** [#8281777096](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281777096).
+- **Implementation diagnosis:** [#8282039088](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8282039088).
+- **PM diagnosis acceptance and sequencing decision:** [#8282158082](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8282158082).
 
-The approved candidate remains exactly one commit ahead / zero behind its required parent and changes only `Tests/Baseline/Test-Qwen36ChatPersistence.ps1` (+91/-14). Cumulative compare from accepted baseline `0242f556feb6b8332e940bb8cbba926288708d08` is five ahead / zero behind with exactly the original five authorized paths. Protected campaign store, conversation store and lease worker remained byte-identical; workflow 475631629 was unchanged and active.
+### PM assessment
 
-**Actual CI result:** Windows PowerShell 5.1 parser **PASS**; Kestrel fixture provenance/guard **PASS**; chat/persistence synthetic suite **FAIL** at `Test-Qwen36ChatPersistence.ps1:1936`. The second same-ConversationId recovery worker failed with `PropertyNotFoundStrict` because `Recover-Qwen36ConversationPendingRequest` dereferenced missing `PreviousRequestId` on the intentional mutex-Busy result. The RPG suite was not reached. Package tests/build/upload were skipped. **No artifact, package, receipt or QC candidate exists.**
+The Busy helper behavior is correct and must remain lock-safe: when the mutex is unavailable, no active identity is read and no prior identity may be inferred. The established defect is in result consumers, not a demonstrated helper defect. The pending recovery caller reads identity fields without checking whether they exist; unresolved-lease display has similar optional-field assumptions and also reads active.json after Busy, outside the mutex, risking a mismatched snapshot. The Free stale-request classifier's mutex reacquisition and no-dispatch proof are sound and must remain.
 
-Source review shows that the Busy result returns before reading `active.json` and intentionally carries no previous identity; the Free return shape also omits prior identity properties. The pending-request wrapper dereferences these fields before classifying the result. The diagnosis-only assignment must map all result shapes/callers, including Busy and Free, the same-conversation interleaving and stale pending-before-lease routes, while preserving no-mutation-under-lock and the full eight-field identity fence. The immediate exception is identified; later tests and caller behavior remain unverified.
+### Reserved next Option C boundary (not yet authorized)
 
-**Current authority:** Implementation has diagnosis-only authority under #8281777096. No repository edits, child commit, workflow dispatch, rerun, retag or replacement tag is authorized. Tag -22 and run #53142839517 are immutable failed evidence. PM must accept the route map and issue a distinct coherent correction order before code/test changes.
+The diagnosis supports a likely three-path correction, to be issued only when the single Implementation owner completes Issue #40's Implementation → Engineering → PM preflight gates:
 
-#### Issue #40 — CI attempt failed; Implementation diagnosis only
+1. `LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1`
+2. `Tests/Baseline/Test-Qwen36ChatPersistence.ps1`
+3. `Tests/Baseline/Test-Qwen36RpgCampaign.ps1`
 
-- **Purpose:** shared RPG campaign core and cross-mode baseline workflow.
-- **Branch:** `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`
-- **Exact source / tag target:** `7f83d74660c5cf3e009fdbc4884d84e649da83b1`
-- **Sole parent:** `7b88e2fcbb28f02bb116f874296f86dc140de01b`
-- **Accepted baseline branch/SHA:** `baseline-qwen-chat-rpg-2026-12-29` / `4fec072e6a7696074ccc14cc88c2d9d76919d95d`
-- **Engineering-PASS source ancestor:** `b98f9da4ac6b881af39be66bc762961814f37e16`
-- **Annotated tag:** `rpg-shared-core-pm-ci-20270101-05`
-- **Tag object:** `02b068ee70f5d27a6829a302da21674f1db9e28e`
-- **Push run:** [#53142943055](https://github.com/ianbencher-hash/localai/actions/runs/53142943055), attempt 1; workflow `.github/workflows/test-baseline-qwen-chat-rpg.yml`, ID 473526227; job `windows-powershell-51`, ID 164564619202.
-- **Original source/test order:** [#8280790206](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8280790206); **workflow-only correction order:** [#8281089681](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281089681).
-- **Source/test Implementation handoff:** [#8280957047](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8280957047); **source/test Engineering PASS:** [#8281039588](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281039588).
-- **Workflow Implementation handoff:** [#8281367241](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281367241); **workflow Engineering static PASS:** [#8281439417](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281439417); **PM formal preflight PASS:** [#8281582627](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281582627).
-- **Latest PM CI audit / diagnosis-only order:** [#8281784273](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281784273).
+One coherent correction should make Busy/Free/phase-specific result consumption property-safe; represent Busy as identity-unavailable without an unprotected active.json read; keep Free classification behind the existing mutex-reacquiring stale-request validator; repair display and acknowledgement UI ordering before dereferencing or printing optional IDs; exercise real helper-to-display/RPG-control integration; and expand multi-process Busy, stale-Free and Free-recheck-race regressions.
 
-The workflow-only child is one commit ahead / zero behind and changes only `.github/workflows/test-baseline-qwen-chat-rpg.yml` (+2/-2). Cumulative compare is ten ahead / zero behind from `b98f9da4...`, exactly the original nine-path allowlist. The guard now requires ten ahead / zero behind; the accepted baseline pin, allowlist, protected payload checks, triggers, parser/test/package steps and PM101 package-only route remain intact. The accepted baseline branch still points to its fixed SHA; all seven protected Qwen payload blobs match the Engineering-PASS ancestor.
+Preserve the complete eight-field identity fence (RequestId, ConversationId, LeaseId, DispatchId, OwnerPid, OwnerThreadId, OwnerProcessStartTimeUtc, PayloadSha256), Phase A/Phase B distinctions, no-retry semantics, exact archive/campaign finalization, and admission release/reacquire ordering. Do not invent IDs, widen the lease helper contract without evidence, modify the worker serializer without need, or weaken fail-closed behavior.
 
-**Actual CI result:** Windows PowerShell 5.1 parser for all listed source/test/package scripts **PASS**; Qwen and PipelineRunner module metadata/RequiredPaths **PASS**; RPG two-role pipeline JSON validation **PASS**; Qwen chat/persistence synthetic suite **PASS**; RPG cross-mode suite **FAIL**. The stopping exception at `RpgCampaignCore.ps1:453`, reached from `Test-LocalAIRpgCrossMode.ps1:515`, is an attempt to set `ResolvedAtUtc` on an existing `[pscustomobject]` thread record where that property does not exist. Outer `Test-Qwen36RpgCampaign.ps1` exits nonzero. Installer package tests, package build, artifact upload and later boundary steps were skipped. **No package, receipt, artifact or QC candidate exists.**
-
-The test fixture constructs the existing thread items as PSCustomObjects, while the canonical `AddUnresolvedThread` projection operation constructs ordered dictionaries. Campaign projection reads rebuild from the append-only event ledger, replaying committed changes; cached projection JSON is used for freshness classification rather than as the working projection. The failure therefore raises a test-fixture-versus-supported-projection-record contract question, not yet a proven production defect. Diagnosis must map every producer/consumer, ledger append/replay/cache boundary, historical shape and idempotent retry. A failure after a durable append would have different consequences from this direct in-memory helper test.
-
-**Current authority:** Implementation has diagnosis-only authority under #8281784273. No repository edits, child commit, workflow dispatch, rerun, retag or replacement tag is authorized. Tag -05 and run #53142943055 are immutable failed evidence. PM must accept the complete object-shape/producer/replay/test map and issue a separate coherent correction order before source or test edits.
-
-### Issue #45 history map — reconstruct the failure and correction
-
-1. [#8274687615](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8274687615) is the original coherent five-path order and the governing unknown-outcome release invariant.
-2. [#8280263027](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280263027) is the first implementation handoff for the abandoned-mutex identity-preservation correction (candidate `164b7252...`); [#8280430214](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280430214) is its Engineering PASS.
-3. [#8280556721](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280556721) records the prior PM preflight and one-tag authorization for tag -21. The tag/run failed; [#8280689045](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280689045) is the detailed PM audit and diagnosis-only follow-up.
-4. [#8280831251](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280831251) is Implementation's route diagnosis. It distinguishes source-predicted normal Phase B automatic finalization from the unlogged runtime return/state. PM accepted the test-contract conflict, not a proven production defect, in [#8280930554](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280930554), and authorized exactly one test-file correction.
-5. [#8281074175](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281074175), [#8281153341](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281153341), [#8281347354](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281347354), and [#8281456816](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281456816) respectively record implementation, PM preliminary check, Engineering PASS and PM formal preflight.
-6. The pushed tag -22 failed in run #53142839517. [#8281777096](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281777096) is the PM CI audit and diagnosis-only commission for the missing prior-identity fields on Busy/Free recovery result shapes. No correction is authorized yet.
+**Current authority:** diagnosis accepted and queued only. No Issue #45 source edits, child commit, Engineering commission, CI, tag, package, artifact, QC or target action is authorized yet. Do not begin until Issue #40 clears its PM preflight. Tag -22 and run #53142839517 remain immutable failed evidence.
 
 ### Issue #40 history map — reconstruct the cross-mode workflow guard
 
@@ -75,19 +53,26 @@ The test fixture constructs the existing thread items as PSCustomObjects, while 
 2. [#8280957047](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8280957047) is the implementation handoff; [#8281039588](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281039588) is Engineering PASS on that source/test child.
 3. [#8281089681](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281089681) is the PM preflight blocker: the workflow expected eight commits while the candidate was nine ahead. The authorized workflow-only child becomes commit ten, so its guard must require ten.
 4. [#8281367241](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281367241) records the exact workflow-only correction; [#8281439417](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281439417) is Engineering PASS; [#8281582627](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281582627) records PM formal preflight PASS.
-5. The pushed tag -05 failed in run #53142943055 after parser/chat tests passed; RPG cross-mode failed on the unresolved-thread object shape. [#8281784273](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281784273) is the PM CI audit and diagnosis-only commission. No correction is authorized yet.
+5. The pushed tag -05 failed in run #53142943055 after parser/chat tests passed; RPG cross-mode failed on the unresolved-thread object shape. [#8281784273](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281784273) is the PM audit/diagnosis commission; [#8281931795](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281931795) is the implementation diagnosis; [#8282153844](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282153844) accepts it and authorizes the bounded source/test correction.
 
 
-### Shared current gate — Implementation diagnosis only
+### Shared current gate — one Implementation owner, sequential issue queue
 
-Both preflight-passed candidates were tagged and their exact source SHAs were confirmed at the annotated tag targets. Both push-triggered Actions runs failed. **No package, receipt, artifact or QC candidate was produced for either issue.**
+There is **one Implementation owner**, not two parallel Implementation instances. The Project Owner explicitly clarified this, and the same owner confirmed the issues would be handled sequentially. Keep the owner on one active issue at a time.
 
-- **Issue #45:** tag `v0.1.6-pm-ci-20270101-22`; run #53142839517 failed at the same-conversation pending recovery Busy-result property access. Diagnosis-only commission #8281777096.
-- **Issue #40:** tag `rpg-shared-core-pm-ci-20270101-05`; run #53142943055 failed in unresolved-thread projection update against a PSCustomObject fixture. Diagnosis-only commission #8281784273.
+**Queue:**
+1. **Issue #40 is active first.** A bounded source/test correction is authorized by [#8282153844](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282153844), starting from exact parent `7f83d74660c5cf3e009fdbc4884d84e649da83b1`. Implementation is the sole active recipient.
+2. **Issue #45 is second.** Diagnosis is accepted in [#8282158082](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8282158082), and its likely three-file correction boundary is reserved. It is **not authorized and must not start** until Issue #40's child is delivered, independently reviewed by Engineering, and passes fresh PM exact-head preflight.
 
-**Next action for each independent queue:** Implementation returns its commissioned diagnosis report only. PM reviews it, reconciles the full invariant/producer/consumer/replay/test surface, then issues a separate coherent correction order only if justified. No source/test edits or new CI runs are authorized by the diagnosis commissions.
+This sequencing applies to the Implementation owner. Do not create a duplicate/parallel Implementation assignment, and do not allow work on #45 to interleave with #40. A PM-to-PM handoff should preserve this queue explicitly rather than treating two issue diagnoses as two simultaneous assignments.
 
-Do not rerun, retag, retarget, replace either tag, dispatch either workflow, create packages/artifacts or commission QC. Preserve both failed tags/runs as immutable evidence. If PM later authorizes corrections, the new child SHA must pass fresh independent Engineering and a new PM exact-head preflight before any separately authorized CI/package attempt. Keep the two issue scopes, children, runs and artifact/QC decisions completely separate.
+**After Issue #40 Implementation:** fresh independent Engineering review of its exact child → fresh PM exact-head preflight. Only after that may PM issue the Issue #45 Implementation order. Each issue then retains its own independent gates, CI authorization, artifact audit, QC and final disposition.
+
+Both preceding CI tags/runs remain immutable failed evidence:
+- #40: tag `rpg-shared-core-pm-ci-20270101-05`, run #53142943055.
+- #45: tag `v0.1.6-pm-ci-20270101-22`, run #53142839517.
+
+Neither failed run produced a package, receipt, artifact or QC candidate. No rerun, retag, replacement tag, workflow dispatch, package/artifact generation, QC or target action is authorized by the diagnoses or by the current #40 source/test order.
 
 ### Governing invariant and evidence discipline
 
@@ -97,9 +82,9 @@ Mandatory Option C remains: Implementation bounded order → independent Enginee
 
 ### Where the future PM should look
 
-- **First:** this file for current queue/gates; re-fetch the live `main` SHA and both issue branch heads before acting.
-- **Issue #45:** use the history map above, especially #8274687615 (invariant/scope), #8280689045 (prior failed run audit), #8280930554 (test-only order), #8281456816 (preflight), and #8281777096 (current failed CI audit + diagnosis-only commission; run #53142839517).
-- **Issue #40:** use #8280790206 (source/test order), #8281089681 (stale workflow count and exact correction), #8281367241 (workflow child), #8281439417 (Engineering PASS), #8281582627 (preflight), and #8281784273 (current failed CI audit + diagnosis-only commission; run #53142943055).
+- **First:** this file for current queue/gates; re-fetch the live `main` SHA and both issue branch heads before acting. There is one Implementation owner: #40 is the active first slot; #45 must not start until #40 clears its Engineering review and PM exact-head preflight.
+- **Issue #45:** use the history map above, especially #8274687615 (invariant/scope), #8280689045 (prior failed run audit), #8280930554 (test-only order), #8281456816 (preflight), #8281777096 (failed CI audit), #8282039088 (complete recovery result/caller diagnosis), and #8282158082 (accepted diagnosis; queued second, not authorized).
+- **Issue #40:** use #8280790206 (source/test order), #8281089681 (stale workflow count correction), #8281367241 (workflow child), #8281439417 (Engineering PASS), #8281582627 (preflight), #8281784273 (failed CI audit), #8281931795 (projection diagnosis), and #8282153844 (active bounded correction order).
 - **Broader architecture, hardware, model, RAG and RPG requirements:** read `GENERAL_NEW_HIRE_ONBOARDING.md` and `LocalAI/Documentation/LOCALAI_SHARED_CHAT_CONTEXT.md`; the latter is older shared-chat context, not a live authorization source.
 - The previously referenced `CONTINUITY_CONTEXT.md` is not present in the verified current `main` tree. Do not invent or rely on that path. This PM state is the canonical PM handover.
 
