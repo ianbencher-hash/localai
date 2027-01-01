@@ -427,3 +427,18 @@ This section supersedes the earlier active-gate statements in sections 0 and 25 
 - Engineering and PM checks are static only. No Windows PowerShell 5.1 parsing, test execution, workflow execution or CI was performed.
 - PM disposition is PASS for exact-head identity, scope, source/workflow reconstruction, preservation and guard calibration only. This is **not** execution authorization. Any future CI/tag/package attempt requires a separate PM authorization and a newly checked tag name with owner-confirmed local and verified remote absence. Do not rerun or alter the failed tag/run.
 - Issue #45 remains queued second and inactive. Retain one active Implementation owner.
+
+## 27. Issue #40 separate controlled CI authorization — 2027-01-01
+
+This is the current execution authorization. It does not alter the accepted source candidate or authorize any action beyond the exact tag and one push-triggered workflow run below.
+
+- Exact source: `7bdb384ea371ece83f4688229064384b3ed9afa2`, branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`, sole parent `d38aefbe25716c4acb172a887685671038ae4e20`.
+- Implementation #8284560012, Engineering static PASS #8284735821 and PM exact-head preflight PASS #8284872432 are complete. No duplicate Engineering review is required.
+- Fresh PM execution-gate verification reconfirmed branch head, direct compare 1/0/1 with exactly the two authorized paths, cumulative compare 14/0 with the original nine paths, accepted baseline pin `4fec072e6a7696074ccc14cc88c2d9d76919d95d`, zero candidate Actions runs and no status checks. Remote matching-ref lookup for tag -07 returned no refs.
+- Separate PM authorization: Issue #40 comment [#8285487873](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8285487873).
+
+**Conditional operation:** owner must first confirm that `rpg-shared-core-pm-ci-20270101-07` is absent from the local repository. Only then may the owner create and push exactly that one annotated tag, targeting the exact source SHA above. Its one push-triggered `.github/workflows/test-baseline-qwen-chat-rpg.yml` run is authorized for the existing Windows PowerShell 5.1 parser/source/module/pipeline checks, synthetic chat/persistence/RPG tests, installer tests, baseline demo package build and ZIP/SHA-256 receipt upload. If local absence is unknown or the tag exists, stop; do not choose another name.
+
+If the run fails, preserve tag/run/logs/partial artifacts as immutable evidence and stop for diagnosis and a new PM order; no rerun/retry. If it passes, stop at artifact availability for PM artifact/receipt audit; independent QC remains separate. No workflow_dispatch, branch push, alternate tag, source edit, second run, QC, merge, release, target/runtime, campaign, RAG or benchmark action is authorized. Failed tag -06 and run #53155286294 remain immutable.
+
+Issue #45 remains queued and inactive; keep one Implementation owner. No fixed calendar deadline is recorded for this gate. The rolling ~40 aggregate team-working-hour outlook is required in future implementation orders and is not a deadline for this CI run.
