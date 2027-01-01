@@ -8,6 +8,77 @@
 
 > **New-session instruction:** Read this file from the live `main` branch before proposing or executing LocalAI work. Then verify the current `main` SHA, relevant branch heads, PR status/comments, and any newer user decisions. Do not treat this dated snapshot as proof of target-machine state. Update this file whenever a PM response or decision changes project scope, status, authorization, evidence, risks, or next action.
 
+
+## 0. Active PM-to-PM handover — 2027-01-01
+
+**This is the current cross-issue queue snapshot.** Re-fetch every branch, commit, comment, workflow and tag before acting. Exact live GitHub refs and the latest controlling comments outrank this document. The First-RC section dated 2026-12-28 below is historical context, not the active ordering for Issues #40 and #45.
+
+### Current queue and gate state
+
+#### Issue #45 — PM formal preflight PASS; no CI authorization
+
+- **Purpose:** Qwen3.6 abandoned interactive lease recovery and RPG state reconciliation, especially Phase A/Phase B acknowledgement boundaries, exact identity fencing and safe admission.
+- **Branch:** `v016-lease-legacy-admission-compat-2027-01-01`
+- **Exact candidate:** `5b6ce0e86ed4d48c29e554a76628de29e0568cff`
+- **Sole parent:** `164b7252a446d44b17e0101931ffa4f0698b3eef`
+- **Controlling original five-path order:** [Issue #45 comment #8274687615](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8274687615).
+- **Test-only correction order:** [#8280930554](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280930554).
+- **Implementation handoff:** [#8281074175](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281074175).
+- **PM preliminary exact-scope verification:** [#8281153341](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281153341).
+- **Independent Engineering PASS (static only):** [#8281347354](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281347354).
+- **Fresh PM formal exact-head preflight PASS:** [#8281456816](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281456816).
+
+The candidate is one commit ahead / zero behind its required parent and changes only `Tests/Baseline/Test-Qwen36ChatPersistence.ps1` (+91/-14). The cumulative compare from accepted source baseline `0242f556feb6b8332e940bb8cbba926288708d08` is five ahead / zero behind, with exactly the original five authorized paths: `Qwen36BaselineChat.ps1`, `Qwen36BaselineInteractiveLease.ps1`, `Qwen36BaselineRpg.ps1`, `Test-Qwen36ChatPersistence.ps1`, and `Test-Qwen36RpgCampaign.ps1`. The protected campaign store, conversation store and lease worker are byte-identical to the accepted baseline; the v0.1.6 workflow is also byte-identical and active (workflow ID 475631629).
+
+**Evidence boundary:** Engineering and PM review are static. Windows PowerShell 5.1 parsing and the test suite remain unexecuted. The candidate had zero Actions runs and no commit statuses at preflight.
+
+Remote v0.1.6 PM CI tags currently end at `-21`. Tag `v0.1.6-pm-ci-20270101-20` targets `9ce7c3a1...` and failed run #53095614528; tag `-21` targets the earlier parent `164b7252...` and failed run #53136094093. Preserve both as immutable failed evidence. Proposed tag `v0.1.6-pm-ci-20270101-22` was absent remotely; **local tag state is unknown**. The PM preflight comment #8281456816 explicitly grants no tag, CI, package or artifact authority. Any such action requires a separate exact-SHA PM authorization and a Project Owner check that the exact tag is absent locally.
+
+#### Issue #40 — next PM gate: fresh exact-head preflight
+
+- **Purpose:** shared RPG campaign core and cross-mode baseline workflow.
+- **Branch:** `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`
+- **Current candidate:** `7f83d74660c5cf3e009fdbc4884d84e649da83b1`
+- **Sole parent:** `7b88e2fcbb28f02bb116f874296f86dc140de01b`
+- **Accepted baseline branch/SHA:** `baseline-qwen-chat-rpg-2026-12-29` / `4fec072e6a7696074ccc14cc88c2d9d76919d95d`.
+- **Engineering-PASS source ancestor:** `b98f9da4ac6b881af39be66bc762961814f37e16`.
+- **Controlling workflow-only correction order:** [#8281089681](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281089681).
+- **Implementation handoff:** [#8281367241](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281367241).
+- **Independent Engineering PASS (static workflow review):** [#8281439417](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281439417).
+
+The child is one commit ahead / zero behind and changes only `.github/workflows/test-baseline-qwen-chat-rpg.yml` (+2/-2). The cumulative compare is ten ahead / zero behind from `b98f9da4...`, with exactly the original nine-path source/test allowlist. The workflow now expects ten commits and zero behind; the diagnostic says ten-commit. This count includes the workflow-only child. The previous candidate was nine commits ahead, so nine would be stale.
+
+The exact candidate had zero Actions runs and no commit statuses at the Engineering handoff/preflight check. Proposed remote tag `rpg-shared-core-pm-ci-20270101-05` was absent; local state was not checked. **No CI/tag/package authorization exists.** Next action is PM formal exact-head preflight for `7f83d746...`, not another implementation edit. Keep Issue #40 separate from Issue #45.
+
+### Issue #45 history map — reconstruct the failure and correction
+
+1. [#8274687615](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8274687615) is the original coherent five-path order and the governing unknown-outcome release invariant.
+2. [#8280263027](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280263027) is the first implementation handoff for the abandoned-mutex identity-preservation correction (candidate `164b7252...`); [#8280430214](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280430214) is its Engineering PASS.
+3. [#8280556721](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280556721) records the prior PM preflight and one-tag authorization for tag -21. The tag/run failed; [#8280689045](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280689045) is the detailed PM audit and diagnosis-only follow-up.
+4. [#8280831251](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280831251) is Implementation's route diagnosis. It distinguishes source-predicted normal Phase B automatic finalization from the unlogged runtime return/state. PM accepted the test-contract conflict, not a proven production defect, in [#8280930554](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8280930554), and authorized exactly one test-file correction.
+5. [#8281074175](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281074175), [#8281153341](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281153341), [#8281347354](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281347354), and [#8281456816](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8281456816) respectively record implementation, PM preliminary check, Engineering PASS, and current PM formal preflight.
+
+### Issue #40 history map — reconstruct the cross-mode workflow guard
+
+1. [#8280790206](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8280790206) is the source/test correction order following the empty-collection binding failure.
+2. [#8280957047](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8280957047) is the implementation handoff; [#8281039588](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281039588) is Engineering PASS on that source/test child.
+3. [#8281089681](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281089681) is the PM preflight blocker: the workflow expected eight commits while the candidate was nine ahead. The authorized workflow-only child becomes commit ten, so its guard must require ten.
+4. [#8281367241](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281367241) records the exact workflow-only correction; [#8281439417](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8281439417) is Engineering PASS. PM preflight is still pending.
+
+### Governing invariant and evidence discipline
+
+For an unknown prior request, preserve the exact RequestId + ConversationId + LeaseId + DispatchId linkage. Phase A means outcome reconciled but no no-retry acknowledgement exists; the global lane stays blocked and the user decision is still required. Phase B means the exact global Boolean-true no-retry acknowledgement is durable; automatic conversation/archive/linked-campaign finalization must complete without asking for a second phrase. Release is last, only after exact identity, unique acknowledgement, ordered status history, matching metadata/archive and any linked RPG campaign are re-read and verified. Any failure, ambiguity, contradiction or partial persistence stays blocked and fail-closed. The full eight-field lease fence also includes OwnerPid, OwnerThreadId, OwnerProcessStartTimeUtc and PayloadSha256.
+
+Mandatory Option C remains: Implementation bounded order → independent Engineering review of exact SHA → fresh PM exact-head preflight → separate CI/package authorization → PM artifact audit → independent QC → any target action only under its own authorization. No approval transfers to a new SHA. Static review, Windows PowerShell 5.1 parsing/tests, CI/package evidence and target validation are distinct evidence levels. Failed tags/runs are immutable. No issue's approval, tag or branch state transfers to the other issue.
+
+### Where the future PM should look
+
+- **First:** this file for current queue/gates; re-fetch the live `main` SHA and both issue branch heads before acting.
+- **Issue #45:** use the history map above, especially #8274687615 (invariant/scope), #8280689045 (failed run audit), #8280930554 (test-only order), and #8281456816 (current PM preflight).
+- **Issue #40:** use #8280790206 (source/test order), #8281089681 (stale workflow count and exact correction), #8281367241 (workflow child), and #8281439417 (Engineering PASS).
+- **Broader architecture, hardware, model, RAG and RPG requirements:** read `GENERAL_NEW_HIRE_ONBOARDING.md` and `LocalAI/Documentation/LOCALAI_SHARED_CHAT_CONTEXT.md`; the latter is older shared-chat context, not a live authorization source.
+- The previously referenced `CONTINUITY_CONTEXT.md` is not present in the verified current `main` tree. Do not invent or rely on that path. This PM state is the canonical PM handover.
+
 ## 1. Authority and source hierarchy
 
 Use this order when reconciling conflicting project information:
@@ -16,13 +87,13 @@ Use this order when reconciling conflicting project information:
 2. Live GitHub source, branch refs, commits, PR descriptions, PR comments/reviews, workflow results and exact file/blob identities.
 3. This live PM state and any later PM order recorded in GitHub.
 4. Target-machine evidence supplied by the user, including exact local hashes, logs, installer results, runtime responses and benchmark outputs. GitHub source does not prove local installation.
-5. [CONTINUITY_CONTEXT.md](CONTINUITY_CONTEXT.md) for durable rationale, architectural boundaries and historical source reconciliation.
-6. [LOCALAI_SHARED_CHAT_CONTEXT.md](../../LocalAI/Documentation/LOCALAI_SHARED_CHAT_CONTEXT.md) and private archives for historical background, subject to their stated cutoffs.
+5. [GENERAL_NEW_HIRE_ONBOARDING.md](GENERAL_NEW_HIRE_ONBOARDING.md) for project mission, durable requirements, architecture, role boundaries, machine/model context and wider historical decisions.
+6. [LOCALAI_SHARED_CHAT_CONTEXT.md](../../LocalAI/Documentation/LOCALAI_SHARED_CHAT_CONTEXT.md) and preserved archives for older shared-chat background, subject to their stated cutoffs.
 7. Earlier assistant proposals are not authorization unless explicitly adopted by the user or formally issued by the PM.
 
 Label statements as confirmed, user-reported, inferred, planned, untested or superseded. Never promote a static check, synthetic test or CI result into a target-machine PASS.
 
-## 2. Current PM directive (2026-12-28)
+## 2. Historical First-RC PM snapshot (2026-12-28; preserve as background)
 
 ### Controlling First-RC status
 
@@ -39,7 +110,7 @@ The controlling status is PM Decisions 31–36 and FRC-IMPL-001/002/003 in [Issu
 - **FRC-IMPL-003** separately authorized Gateway signed-evidence integrity source/CI work under the existing single integration owner: [comment 8162909659](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8162909659). Draft PR #29 is based on frozen PR26 head; see exact-head CI result below and pending PM review.
 - **PM36** retires the December 20/28 standalone screenshot settings and one-off comparisons as First-RC qualification inputs. Do not recover their unidentified model/RunId or reproduce those settings. Fresh generated benchmark-matrix runs are authoritative and must carry exact per-run model/runtime/startup-profile/sampler/scenario/context/output provenance. The user-supplied 17-profile ZIP is candidate matrix seed material, not benchmark results or target hash verification: [comment 8163619738](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8163619738).
 
-### Current PM next action
+### First-RC next action at the 2026-12-28 snapshot (revalidate live)
 
 **Obtain the FRC-IMPL-003 implementation handoff and complete PM review of PR #29**. Current head is `28dead214693e4c0adade6662e49fef3f0b7d0c0`, based on frozen PR26 head `2274c5906a6f2b9a7bb4f83d54fb7296d2803375`. Exact-head Windows PowerShell 5.1 run #52381019776 passed (48 + 46 + 7 + 40 assertions). CI uses a deterministic signer/chain seam; the actual production X.509 offline-revocation verifier and target WFP enforcement still require target-specific evidence.
 
@@ -111,7 +182,7 @@ Known reconciliation identities:
 
 A manifest-only synchronization/package task may be warranted, but it needs its own exact-baseline recognition, payload ownership, disposable installer test and PM order. **Do not fold it into the launcher suppression task.** The supplied `PipelineRunner/run.ps1` matches the relevant PR7 base after CRLF-to-LF normalization; PR8 owns its StrictMode-safe runner change through the existing installer path. Do not patch it independently.
 
-## 4. Live GitHub snapshot
+## 4. Historical GitHub snapshot (checked 2026-12-26; re-fetch before action)
 
 The following refs were checked live on 2026-12-26 immediately before this PM-state record was created. Recheck before acting.
 

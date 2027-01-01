@@ -703,6 +703,12 @@ These are known unknowns from the December 28 handoff and should be asked only w
 ## 18. Source map
 
 ### Live control sources
+### Current Option C control threads — 2027-01-01
+
+- [Issue #45 — Qwen3.6 abandoned interactive lease recovery](https://github.com/ianbencher-hash/localai/issues/45): current candidate `5b6ce0e86ed4d48c29e554a76628de29e0568cff`; Engineering PASS #8281347354; PM formal preflight PASS #8281456816. This is static review only; PowerShell parsing/tests are unexecuted and no CI/tag/package authority exists.
+- [Issue #40 — shared RPG core and baseline workflow](https://github.com/ianbencher-hash/localai/issues/40): current candidate `7f83d74660c5cf3e009fdbc4884d84e649da83b1`; workflow-only child with Engineering PASS #8281439417; PM formal preflight is the next gate.
+- These issues are independent. Always read the current PM handover in `PM_STATE.md` and re-fetch the controlling issue comments and exact refs before acting.
+
 
 - [Canonical repository](https://github.com/ianbencher-hash/localai)
 - [`PM_STATE.md`](PM_STATE.md)
@@ -730,8 +736,22 @@ The 17 exported conversations cover December 12–20, 2026. The raw uploaded arc
 
 Copy this into the new department's task prompt and append its specific Option C assignment:
 
-> You are joining the LocalAI project. Read `GENERAL_NEW_HIRE_ONBOARDING.md`, the live `PM_STATE.md`, and the latest controlling comments on Issue #5 before acting. Re-fetch the live `main` SHA and every exact branch/PR/source pin in your assignment. Treat this onboarding as context, not authorization. Work only within the exact named scope, with one accountable owner and a bounded deliverable. Do not infer permission for target-machine operations, runtime/model changes, RAG access, campaign/queue changes, merge or release. Clearly distinguish verified, user-reported, documented, inferred, unknown, implemented-not-target-verified, accepted and deferred states. If important historical context is absent, ask the user a focused question instead of guessing. Preserve protected resources, produce exact evidence and Option C handoff, then stop at the stated review gate.
+> You are joining the LocalAI project. Read `GENERAL_NEW_HIRE_ONBOARDING.md`, the live `PM_STATE.md`, and the latest controlling comments on Issue #5 plus the active Option C issue threads (currently Issues #40 and #45) before acting. Re-fetch the live `main` SHA and every exact branch/PR/source pin in your assignment. Treat this onboarding as context, not authorization. Work only within the exact named scope, with one accountable owner and a bounded deliverable. Do not infer permission for target-machine operations, runtime/model changes, RAG access, campaign/queue changes, merge or release. Clearly distinguish verified, user-reported, documented, inferred, unknown, implemented-not-target-verified, accepted and deferred states. If important historical context is absent, ask the user a focused question instead of guessing. Preserve protected resources, produce exact evidence and Option C handoff, then stop at the stated review gate.
 
 ---
+
+
+## 20. PM continuity addendum — 2027-01-01
+
+This guide is the durable project/onboarding context. For the live PM execution queue, exact pins, authorizations and handoff decisions, `Projects/LocalAI_MainProject/PM_STATE.md` is the canonical PM-to-PM handover and must be read first.
+
+Current issue-track snapshot:
+- **Issue #45:** candidate `5b6ce0e86ed4d48c29e554a76628de29e0568cff`, Engineering static PASS #8281347354, PM formal exact-head preflight PASS #8281456816. No CI/tag/package authorization; Windows PowerShell 5.1 parsing and tests remain unexecuted.
+- **Issue #40:** candidate `7f83d74660c5cf3e009fdbc4884d84e649da83b1`, workflow-only correction, Engineering static PASS #8281439417. PM exact-head preflight is pending.
+- Keep Issue #40 and Issue #45 as separate governance tracks. No source approval, tag, test result or authorization transfers between them.
+
+For the full reconstruction, use the linked history map in `PM_STATE.md`. Particularly important: Issue #45 #8274687615 (original recovery invariant/scope), #8280689045 (failed run #53136094093 audit), #8280930554 (accepted diagnosis and test-only correction order), #8281347354 (Engineering PASS), #8281456816 (PM preflight); Issue #40 #8280790206 (source/test correction order), #8281089681 (workflow guard count mismatch and bounded correction), #8281367241 (workflow child), and #8281439417 (Engineering PASS).
+
+Option C remains mandatory: bounded Implementation → independent exact-SHA Engineering review → fresh PM preflight → separate CI/package authorization → PM artifact audit → independent QC → separately authorized target work. Static inspection, Windows PowerShell 5.1 parsing/tests, CI/package qualification and target validation must never be conflated. Preserve failed run/tag evidence and do not initiate target/runtime, campaign, RAG or benchmark actions without the applicable explicit order.
 
 **End of document.**
