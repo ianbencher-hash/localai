@@ -948,3 +948,13 @@ This is the current gate state and supersedes the pending-correction wording in 
 ### Stop conditions
 
 The candidate has zero Actions runs and no status checks. Engineering and PM reviews were static only; no PowerShell 5.1 parsing, tests or CI ran. Failed tag `rpg-shared-core-pm-ci-20270101-06` and run #53155286294 remain immutable. This PM PASS is not CI authorization. Any future CI attempt needs a separate PM authorization and a newly checked tag name with owner-confirmed local and verified remote absence. No new tag, dispatch, rerun, retry, package, artifact, QC, merge, release or target/runtime action is authorized here. Issue #45 remains queued second and inactive; keep one Implementation owner.
+
+## 21. Current Option C execution gate — Issue #40 (2027-01-01)
+
+The canonical live queue and authorization are in `Projects/LocalAI_MainProject/PM_STATE.md`, section 27, and Issue #40 comment [#8285487873](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8285487873). These supersede older Issue #40/45 snapshots elsewhere in this onboarding file.
+
+Issue #40 exact candidate `7bdb384ea371ece83f4688229064384b3ed9afa2` has completed Implementation delivery #8284560012, independent Engineering static PASS #8284735821 and fresh PM exact-head preflight #8284872432. No duplicate Engineering review is needed. PM has conditionally authorized exactly one annotated tag, `rpg-shared-core-pm-ci-20270101-07`, targeting that SHA, and its single push-triggered existing baseline workflow run. The owner must verify local tag absence immediately before creation; PM verified remote absence. If local absence is unknown or the tag exists, stop and do not substitute a name.
+
+A failed run is immutable evidence and requires new diagnosis/correction authorization; no rerun/retry. A successful run stops at artifact availability for PM artifact/receipt audit, then independent QC. No merge/release/target/runtime/RAG/campaign/benchmark authority transfers. Issue #45 remains queued and inactive; one Implementation owner only.
+
+No fixed calendar deadline is recorded for this CI gate. Future implementation orders must include the rolling ~40 aggregate team-working-hour outlook; this is a planning horizon, not a fixed due date.
