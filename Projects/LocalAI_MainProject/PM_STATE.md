@@ -1,6 +1,6 @@
 # LocalAI Project Manager State
 
-**Live status snapshot:** 2026-12-28 (documentary refresh; see live Issue #5 comments for newer decisions)  
+**Live status snapshot:** 2027-01-01 (Issue #40 PM exact-head preflight; verify live refs before action)  
 **Repository:** [ianbencher-hash/localai](https://github.com/ianbencher-hash/localai)  
 **Canonical file:** `Projects/LocalAI_MainProject/PM_STATE.md` on `main`  
 **Purpose:** Current PM control record for continuity chats and participating project roles. The Git history of this file records state changes. This is public-safe project information, not a conversation transcript.
@@ -11,11 +11,11 @@
 
 ## 0. Active PM-to-PM handover — 2027-01-01, continuity chat 26
 
-**Live documentation update:** Issue #40's one authorized tag run failed; diagnosis is accepted and a new bounded test + workflow-guard correction order is active in comment [#8284337662](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284337662). Exact parent is `d38aefbe25716c4acb172a887685671038ae4e20`; one child commit may touch only `Test-LocalAIRpgCrossMode.ps1` and the shared Qwen/RPG workflow. Re-fetch all live refs before acting. This section supersedes the older #40 Stage 1 wording immediately below where they conflict.
+**Live documentation update:** Issue #40's bounded correction is delivered, independently Engineering-PASSed and has passed fresh PM exact-head preflight. Exact live branch head is `7bdb384ea371ece83f4688229064384b3ed9afa2`, sole parent `d38aefbe25716c4acb172a887685671038ae4e20`. PM formal disposition is comment [#8284872432](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284872432). No tests, parsing, CI, new tag, package or artifact action is authorized. This section supersedes the earlier #40 gate wording below where they conflict.
 
 ### Current queue
 
-**Issue #40 remains the sole active workstream. The exact reviewed source/workflow candidate is `d38aefbe25716c4acb172a887685671038ae4e20`. Tag `rpg-shared-core-pm-ci-20270101-06` and failed run #53155286294 (attempt 1) are immutable evidence. CI parser/source/module checks passed; chat/persistence passed 225 assertions; cross-mode failed at the one-item output-unrolling assertion in `Test-LocalAIRpgCrossMode.ps1:695`; no package/artifact was produced. Diagnosis #8284147659 is accepted. Current authorized correction order is #8284337662: one child of `d38aefbe25716c4acb172a887685671038ae4e20`, exactly two paths (cross-mode test and workflow guard), with guard 13 → 14 and diagnostic thirteen → fourteen. No test, CI, rerun or retry is authorized at this stage. Issue #45 remains second and inactive. There is one Implementation owner; do not run parallel assignments.**
+**Issue #40 remains the sole active workstream. The live branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01` is at exact head `7bdb384ea371ece83f4688229064384b3ed9afa2`, sole parent `d38aefbe25716c4acb172a887685671038ae4e20`. Implementation correction order #8284337662 was satisfied: one child, exactly two authorized paths; direct compare 1/0/1 and cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16` 14/0/14 with the exact original nine-path set. Engineering static PASS #8284735821 and PM formal exact-head preflight PASS #8284872432. Seven protected Qwen blobs match the approved ancestor; accepted baseline remains pinned at `4fec072e6a7696074ccc14cc88c2d9d76919d95d`. Failed tag `rpg-shared-core-pm-ci-20270101-06` and run #53155286294 remain immutable. Candidate has zero Actions runs and no status checks. No PowerShell parsing, tests or CI ran; no CI/tag/package/artifact action is authorized. Any future CI requires a separate PM authorization and a newly checked tag name/local and remote absence. Issue #45 remains queued second and inactive. One Implementation owner only.**
 
 #### Issue #40 — implementation delivered; two-commit deviation accepted for review only
 
@@ -398,3 +398,32 @@ PM correction order: [#8284337662](https://github.com/ianbencher-hash/localai/is
 After delivery, require independent Engineering review of the exact child and a fresh PM exact-head preflight. Any later CI run requires its own separate PM authorization and a new owner-confirmed local plus remote tag-absence check. Do not select or create a new tag now.
 
 The failed tag `rpg-shared-core-pm-ci-20270101-06` and run #53155286294 are immutable evidence; do not delete, move, mutate or rerun them. Issue #45 remains queued second and inactive. Preserve one active Implementation owner.
+
+
+## 26. Issue #40 PM exact-head preflight PASS — 2027-01-01
+
+This section supersedes the earlier active-gate statements in sections 0 and 25 wherever they still describe `d38aefbe25716c4acb172a887685671038ae4e20` as the current branch head or the correction as pending.
+
+### Exact candidate and verification
+
+- Branch: `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`.
+- Exact live head: `7bdb384ea371ece83f4688229064384b3ed9afa2`; raw Git metadata confirms exactly one parent, `d38aefbe25716c4acb172a887685671038ae4e20`.
+- Implementation handoff: #8284560012. Independent Engineering static PASS: [#8284735821](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284735821).
+- PM formal exact-head preflight PASS: [#8284872432](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284872432).
+- Direct compare from the required parent: 1 ahead / 0 behind / 1 commit; exactly `.github/workflows/test-baseline-qwen-chat-rpg.yml` and `Tests/Baseline/Test-LocalAIRpgCrossMode.ps1`.
+- Cumulative compare from fixed ancestor `b98f9da4ac6b881af39be66bc762961814f37e16`: 14 ahead / 0 behind / 14 commits; exactly the original nine unique paths, no additions or omissions.
+
+### Byte-level correction and preservation
+
+- Reversing only the two `@(...)` wrappers in the test file reproduces its parent blob byte-for-byte; both assertions remain unchanged and enforce one item plus exact identity (`fact-single`, `balance-one`).
+- Reversing only the workflow's `ahead_by` 13 → 14 and “thirteen-commit” → “fourteen-commit” substitutions reproduces its parent blob byte-for-byte. The zero-behind guard, fixed source ancestor, exact nine-path fence, protected-payload fence, shared-tag prefix, accepted baseline pin, PM101 package-only boundary, triggers/dispatch and remaining steps are preserved.
+- Seven protected Qwen payload blobs are identical between the candidate tree and fixed approved ancestor: RustingStrataLifecycle, Qwen36BaselineConversationStore, Qwen36BaselineChat, Qwen36BaselineCampaignStore, Qwen36BaselineRpg, Qwen35Inference/run.ps1 and Qwen35Inference/module.json.
+- Accepted baseline branch `baseline-qwen-chat-rpg-2026-12-29` remains pinned to `4fec072e6a7696074ccc14cc88c2d9d76919d95d`.
+
+### Execution / authorization boundary
+
+- Candidate exact-SHA Actions query: zero runs (all-event query; push and pull-request queries also zero). Combined status has no checks.
+- The failed annotated tag `rpg-shared-core-pm-ci-20270101-06`, object `91ec25b755442984a2e10efd4d63b707e6a5af8c`, still targets its original commit `d38aefbe25716c4acb172a887685671038ae4e20`; failed run #53155286294 remains immutable.
+- Engineering and PM checks are static only. No Windows PowerShell 5.1 parsing, test execution, workflow execution or CI was performed.
+- PM disposition is PASS for exact-head identity, scope, source/workflow reconstruction, preservation and guard calibration only. This is **not** execution authorization. Any future CI/tag/package attempt requires a separate PM authorization and a newly checked tag name with owner-confirmed local and verified remote absence. Do not rerun or alter the failed tag/run.
+- Issue #45 remains queued second and inactive. Retain one active Implementation owner.
