@@ -52,6 +52,58 @@ function Test-CrossModeCampaignJournalSnapshot {
     return $true
 }
 
+function Assert-CrossModeSessionJournal {
+    param(
+        [Parameter(Mandatory=$true)][string]$CampaignId,
+        [Parameter(Mandatory=$true)][int]$ExpectedEventCount,
+        [Parameter(Mandatory=$true)][AllowEmptyCollection()][string[]]$ExpectedEventTypes,
+        [Parameter(Mandatory=$true)][AllowEmptyCollection()][string[]]$ExpectedCommitProposalIds,
+        [Parameter(Mandatory=$true)][string]$BasePath,
+        [Parameter(Mandatory=$true)][string]$Label
+    )
+    $campaign=Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+    $before=Get-CrossModeCampaignJournalSnapshot -CampaignId $CampaignId -BasePath $BasePath
+    $journal=@(Get-LocalAIRpgSessionJournal -CampaignId $CampaignId -BasePath $BasePath)
+    $after=Get-CrossModeCampaignJournalSnapshot -CampaignId $CampaignId -BasePath $BasePath
+    Assert-CrossMode (Test-CrossModeCampaignJournalSnapshot -Before $before -After $after) ($Label+' Session Journal read leaves metadata, event ledger, projection and execution journal byte-for-byte unchanged.')
+
+    $events=@($campaign.Events)
+    $expectedTypes=@($ExpectedEventTypes)
+    Assert-CrossMode ($events.Count -eq $ExpectedEventCount -and $journal.Count -eq $ExpectedEventCount -and $expectedTypes.Count -eq $ExpectedEventCount) ($Label+' Session Journal returns the complete expected '+$ExpectedEventCount+'-row campaign ledger.')
+    for($i=0;$i -lt $ExpectedEventCount;$i++){
+        $expectedEvent=$events[$i]
+        $row=$journal[$i]
+        $expectedSourceText=Get-LocalAIRpgSourceText -Event $expectedEvent
+        $dataMatches=(ConvertTo-LocalAIRpgCompactJson -Value $row.Data) -ceq (ConvertTo-LocalAIRpgCompactJson -Value $expectedEvent.Data)
+        Assert-CrossMode (
+            [int]$row.Sequence -eq [int]$expectedEvent.Sequence -and
+            [string]$row.EventId -ceq [string]$expectedEvent.EventId -and
+            [string]$row.AtUtc -ceq [string]$expectedEvent.AtUtc -and
+            [string]$row.EventType -ceq [string]$expectedEvent.EventType -and
+            [string]$row.SourceText -ceq [string]$expectedSourceText -and
+            $dataMatches
+        ) ($Label+' journal row '+$i+' exactly matches its campaign ledger event and preserves sequence order, metadata, source text and Data.')
+        Assert-CrossMode ([string]$row.EventType -ceq [string]$expectedTypes[$i]) ($Label+' journal row '+$i+' has the expected fixture EventType in order.')
+    }
+
+    $committedRows=@($journal|Where-Object{$_.EventType -ceq 'StateProposalCommitted'})
+    $actualIds=@($committedRows|ForEach-Object{[string]$_.Data.ProposalId})
+    $expectedIds=@($ExpectedCommitProposalIds)
+    $expectedUnique=@($expectedIds|Select-Object -Unique)
+    $actualUnique=@($actualIds|Select-Object -Unique)
+    $expectedKey=[string]::Join('|',[string[]]@($expectedUnique|Sort-Object -CaseSensitive))
+    $actualKey=[string]::Join('|',[string[]]@($actualUnique|Sort-Object -CaseSensitive))
+    Assert-CrossMode (
+        $committedRows.Count -eq $expectedIds.Count -and
+        $expectedUnique.Count -eq $expectedIds.Count -and
+        $actualUnique.Count -eq $actualIds.Count -and
+        $actualKey -ceq $expectedKey
+    ) ($Label+' Session Journal exposes exactly the expected committed ProposalId set, without missing IDs, duplicates or extras.')
+    foreach($proposalId in $expectedIds){
+        Assert-CrossMode (@($committedRows|Where-Object{[string]$_.Data.ProposalId -ceq [string]$proposalId}).Count -eq 1) ($Label+' committed ProposalId '+$proposalId+' occurs exactly once in the Session Journal.')
+    }
+}
+
 function Copy-CrossModeMap {
     param($InputObject,[string]$OmitField='')
     $copy=[ordered]@{}
@@ -111,6 +163,13 @@ try{
         Assert-CrossMode ([string]$c.Projection.CurrentLocation.Status -ceq 'Unknown') 'Initial current location remains Unknown.'
         Assert-CrossMode ([decimal]$c.Projection.Credits.NetRecordedMovement -eq -9) 'The historical 9-credit meal is retained as -9 recorded movement.'
     }
+
+
+    # Session Journal cardinality zero: the newly created campaign has only its
+    # creation and accepted-continuity events, before any player turn is prepared.
+    $zeroCommitEventTypes=@('CampaignCreated','ContinuityFactRecorded')
+    Assert-CrossModeSessionJournal -CampaignId $qwenCampaign.Metadata.CampaignId -ExpectedEventCount 2 -ExpectedEventTypes $zeroCommitEventTypes -ExpectedCommitProposalIds @() -BasePath $tempRoot -Label 'Qwen zero-commit fixture'
+    Assert-CrossModeSessionJournal -CampaignId $legacyCampaign.Metadata.CampaignId -ExpectedEventCount 2 -ExpectedEventTypes $zeroCommitEventTypes -ExpectedCommitProposalIds @() -BasePath $tempRoot -Label 'Legacy zero-commit fixture'
 
     $playerAction='I hand the vendor 5 credits for the docking pass.'
     $turnId=[Guid]::NewGuid().ToString('N')
@@ -910,8 +969,17 @@ try{
     $legacySummary=ConvertTo-Json -InputObject (Get-CrossModeProjectionSummary -Campaign $confirmedLegacy) -Depth 32 -Compress
     Assert-CrossMode ($qwenSummary -ceq $legacySummary) 'Qwen and Legacy produce equivalent confirmed canonical projections.'
 
+
+    # Session Journal cardinality one: both independently completed campaigns
+    # have only their main-turn proposal explicitly committed at this checkpoint.
+    $oneCommitEventTypes=@('CampaignCreated','ContinuityFactRecorded','PlayerTurnPrepared','CampaignTurnCompleted','StateProposalStored','StateProposalCommitted')
+    Assert-CrossModeSessionJournal -CampaignId $qwenCampaign.Metadata.CampaignId -ExpectedEventCount 6 -ExpectedEventTypes $oneCommitEventTypes -ExpectedCommitProposalIds @($qwenProposalId) -BasePath $tempRoot -Label 'Qwen one-commit fixture'
+    Assert-CrossModeSessionJournal -CampaignId $legacyCampaign.Metadata.CampaignId -ExpectedEventCount 6 -ExpectedEventTypes $oneCommitEventTypes -ExpectedCommitProposalIds @($legacyProposalId) -BasePath $tempRoot -Label 'Legacy one-commit fixture'
+
     # Persist the complete unresolved-thread lifecycle through the shared event ledger
     # for both Qwen and Legacy, then prove a missing projection cache is rebuildable.
+    $qwenThreadProposalIds=@()
+    $legacyThreadProposalIds=@()
     foreach($modeCase in @(
         [pscustomobject]@{Mode='Qwen';CampaignId=[string]$qwenCampaign.Metadata.CampaignId},
         [pscustomobject]@{Mode='Legacy';CampaignId=[string]$legacyCampaign.Metadata.CampaignId}
@@ -952,6 +1020,8 @@ try{
         $orderedThreadIdsBefore=@($unrelatedAddConfirmed.Projection.UnresolvedThreads|ForEach-Object{[string]$_.ThreadId})
 
         $resolveProposalId=[Guid]::NewGuid().ToString('N')
+        $threadProposalIds=@($primaryThreadProposalId,$unrelatedThreadProposalId,$resolveProposalId)
+        if($modeCase.Mode -ceq 'Qwen'){$qwenThreadProposalIds=$threadProposalIds}else{$legacyThreadProposalIds=$threadProposalIds}
         $resolveStored=Store-LocalAIRpgStateProposal -CampaignId $modeCase.CampaignId -Proposal ([ordered]@{
             Operation='ResolveUnresolvedThread'
             Data=[ordered]@{ThreadId=$primaryThreadProposalId}
@@ -993,10 +1063,31 @@ try{
     }
 
     $desk=Get-LocalAIRpgCampaignDesk -CampaignId $qwenCampaign.Metadata.CampaignId -BasePath $tempRoot
-    $journal=Get-LocalAIRpgSessionJournal -CampaignId $qwenCampaign.Metadata.CampaignId -BasePath $tempRoot
     Assert-CrossMode ([string]$desk.Credits.BalanceStatus -ceq 'Unknown') 'Read-only Campaign Desk preserves Unknown balance.'
     Assert-CrossMode (@($desk.SourceEventIds|Where-Object{[string]$_ -ceq [string]$qwenPlayerEvent.EventId}).Count -eq 1) 'Campaign Desk exposes source-event references.'
-    Assert-CrossMode (@($journal|Where-Object{$_.EventType -eq 'StateProposalCommitted'}).Count -eq 1) 'Read-only Session Journal exposes explicit proposal commitment.'
+
+    # Session Journal cardinality multiple: each mode has its own independently
+    # generated main-turn ID and three thread-lifecycle IDs. The full fixture is
+    # exactly 13 ordered campaign events, with four committed proposal identities.
+    $qwenExpectedCommitProposalIds=@($qwenProposalId)+@($qwenThreadProposalIds)
+    $legacyExpectedCommitProposalIds=@($legacyProposalId)+@($legacyThreadProposalIds)
+    $multipleCommitEventTypes=@(
+        'CampaignCreated',
+        'ContinuityFactRecorded',
+        'PlayerTurnPrepared',
+        'CampaignTurnCompleted',
+        'StateProposalStored',
+        'StateProposalCommitted',
+        'PlayerTurnPrepared',
+        'StateProposalStored',
+        'StateProposalCommitted',
+        'StateProposalStored',
+        'StateProposalCommitted',
+        'StateProposalStored',
+        'StateProposalCommitted'
+    )
+    Assert-CrossModeSessionJournal -CampaignId $qwenCampaign.Metadata.CampaignId -ExpectedEventCount 13 -ExpectedEventTypes $multipleCommitEventTypes -ExpectedCommitProposalIds $qwenExpectedCommitProposalIds -BasePath $tempRoot -Label 'Qwen four-commit fixture'
+    Assert-CrossModeSessionJournal -CampaignId $legacyCampaign.Metadata.CampaignId -ExpectedEventCount 13 -ExpectedEventTypes $multipleCommitEventTypes -ExpectedCommitProposalIds $legacyExpectedCommitProposalIds -BasePath $tempRoot -Label 'Legacy four-commit fixture'
     # Cross-version stable ProposalId retry: exact invalid a7c44 persisted record.
     # The prior writer defaulted a missing source list to @() and persisted the legacy
     # validator message. Replaying this journal must return that record without rewrite.
