@@ -563,3 +563,35 @@ If the tag exists locally or local absence is unknown, stop; no alternate name. 
 - No workflow_dispatch, branch/source change, second tag/run, QC, merge, release, target installation/runtime, campaign, RAG or benchmark operation is authorized.
 - Failed tags -06/-07 and runs #53155286294/#53165949643 remain immutable.
 - Issue #40 remains sole active workstream; Issue #45 remains queued second and inactive. Retain one Implementation owner. The rolling ~40 aggregate team-working-hour outlook is planning context, not a fixed deadline.
+
+
+## 32. Issue #40 controlled CI passed; PM artifact/receipt audit PASS — 2027-01-01
+
+This supersedes the pending-run wording in section 31. The one authorized tag/run was consumed successfully, and PM's exact artifact/receipt audit is complete. Formal audit and independent-QC handoff: [Issue #40 comment #8286654228](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8286654228).
+
+### Exact tag/run result
+
+- Source: `c030cbc60c2db2841c6e54a58b6ba2161218524b`, branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`.
+- Annotated tag `rpg-shared-core-pm-ci-20270101-08`, object `460db352b905beeaa5e2b933711e789e388efe55`, dereferences to exact source SHA.
+- One push-triggered run [#53170592830](https://github.com/ianbencher-hash/localai/actions/runs/53170592830), attempt 1, completed **success**. Job `windows-powershell-51`, ID `164651578541`.
+- Every workflow step passed: exact checkout; Windows PowerShell 5.1 parser/source/module/pipeline validation; Qwen chat/persistence (225 assertions); Qwen RPG campaign (135 assertions); cross-mode (476 assertions, with Session Journal and later recovery/retry checks); disposable installer/rollback (813 assertions); package build; artifact upload; PM101 nine-path boundary; PR8-parent source boundary.
+- Run #53170592830 is the sole authorized run. No rerun or second run.
+
+### Artifact and PM audit
+
+- GitHub artifact: `Baseline_Qwen_RPG_Demo_Kit_v0.1.3`, artifact ID `18413542624`, attached to run #53170592830.
+- Artifact archive: 140,101 bytes; GitHub digest and independently computed SHA-256: `3946967e35740c3096b3ad1d822de9df76cba8f2775bc02fc4862b60b93e5010`.
+- Outer archive contains the package ZIP and external SHA-256 receipt.
+- Package ID/version: `LOCALAI_BASELINE_QWEN_RPG_DEMO` / `0.1.3`.
+- Manifest and receipt SourceCommit both equal approved SHA `c030cbc60c2db2841c6e54a58b6ba2161218524b`.
+- Package ZIP size: 137,629 bytes, matching receipt ZIPBytes.
+- Package ZIP SHA-256: `961723fb09a63b0239e4709786c15661f56a4953eb44bd5cdc3a84e6d1c9f33a`, matching receipt ZIPSHA256.
+- All 12 payload files plus the one support file listed in the receipt exist in the package and match all recorded byte counts and SHA-256 values. Manifest PayloadFiles/SupportFiles inventories match the external receipt. Root manifest, README, installer/rollback scripts and wrappers are present.
+
+**PM ARTIFACT / RECEIPT AUDIT: PASS.** Artifact identity, exact source, archive digest, package size/hash, manifest source and all receipt-listed file hashes were independently checked.
+
+### Next gate and boundaries
+
+- **Next:** independent QC of exact source SHA `c030cbc60c2db2841c6e54a58b6ba2161218524b`, tag -08, run #53170592830, artifact ID `18413542624`, package v0.1.3, package SHA-256 `961723fb09a63b0239e4709786c15661f56a4953eb44bd5cdc3a84e6d1c9f33a`. QC should independently inspect source/workflow evidence and the downloaded package/receipt, report PASS/BLOCKED with exact evidence, and must not rerun CI or alter the candidate.
+- No target installation, live runtime/inference, RPG campaign, RAG, benchmark, merge or release is authorized. QC is a separate gate.
+- Issue #40 remains sole active workstream; Issue #45 remains queued second and inactive. Keep one Implementation owner. The rolling ~40 aggregate team-working-hour outlook remains planning context, not a fixed deadline.
