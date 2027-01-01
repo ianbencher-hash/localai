@@ -1458,25 +1458,76 @@ try{
     Resolve-Qwen36UnknownLease -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root -ExpectedRequestId $unknownRequestId -ExpectedConversationId $unknownSendConversation.Metadata.ConversationId
     $ackPendingLease=Get-Qwen36LeaseActive -BasePath $root
     Assert-True ($ackPendingLease.Status -ceq 'OutcomeUnknown' -and $ackPendingLease.Outcome -ceq 'OutcomeUnknownAcknowledgementPending') 'Global acknowledgement keeps Status=OutcomeUnknown while recording acknowledgement-pending in the separate Outcome field.'
-    $blockedDuringAckFinalization=Enter-Qwen36InteractiveLease -ConversationId ([Guid]::NewGuid().ToString('N')) -RequestId '44444444444444448444444444444444' -PayloadSha256 ('e'*64) -BasePath $root
-    Assert-True ($blockedDuringAckFinalization.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'A second client cannot enter after global acknowledgement but before the conversation no-retry record is durable.'
-    $afterSimulatedCrash=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
-    Assert-True ($afterSimulatedCrash.Metadata.Status -eq 'OutcomeUnknown' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'The global lease remains blocked until the conversation no-retry acknowledgement is durable.'
+
+    # Test the direct finalizer's missing-conversation-acknowledgement boundary
+    # independently of normal admission, which is allowed to finish successful Phase B.
+    $missingConversationAckActivePath=(Get-Qwen36LeasePaths -BasePath $root).ActivePath
+    $missingConversationAckActiveBefore=[IO.File]::ReadAllText($missingConversationAckActivePath)
     Assert-Throws {
         Complete-Qwen36UnknownLeaseAcknowledgement -RequestId $unknownRequestId -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
-    } 'The final global lease release refuses a missing conversation acknowledgement at the crash-intermediate boundary.'
+    } 'The direct finalizer fails closed when the global no-retry acknowledgement exists but the conversation acknowledgement is missing.'
     $afterRejectedMissingFinalizer=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
-    Assert-True ($afterRejectedMissingFinalizer.Metadata.Status -eq 'OutcomeUnknown' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'A missing conversation acknowledgement leaves metadata and the global generation lane blocked.'
+    $missingConversationAckHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $afterRejectedMissingFinalizer -RequestId $unknownRequestId
+    $missingConversationAckUnknownStatuses=@($missingConversationAckHistory.Events|Where-Object{[string]$_.Data.Status -ceq 'OutcomeUnknown'})
+    $missingConversationAckEvents=@($afterRejectedMissingFinalizer.Events|Where-Object{
+        $_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $unknownRequestId
+    })
+    $missingConversationAckGlobalEvents=@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object{
+        $_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and [string]$_.Data.RequestId -ceq $unknownRequestId
+    })
+    $missingConversationAckGlobalNoRetryProperty=$null
+    if($missingConversationAckGlobalEvents.Count -eq 1 -and $null -ne $missingConversationAckGlobalEvents[0].Data){
+        $missingConversationAckGlobalNoRetryProperty=$missingConversationAckGlobalEvents[0].Data.PSObject.Properties['NoRetry']
+    }
+    Assert-True ([IO.File]::ReadAllText($missingConversationAckActivePath) -ceq $missingConversationAckActiveBefore -and
+        $afterRejectedMissingFinalizer.Metadata.Status -ceq 'OutcomeUnknown' -and
+        $missingConversationAckHistory.RequestPendingEvents.Count -eq 1 -and $missingConversationAckUnknownStatuses.Count -eq 1 -and
+        $missingConversationAckHistory.ActiveEvents.Count -eq 0 -and $missingConversationAckEvents.Count -eq 0 -and
+        $ackPendingLease.Status -ceq 'OutcomeUnknown' -and $ackPendingLease.Outcome -ceq 'OutcomeUnknownAcknowledgementPending' -and
+        $missingConversationAckGlobalEvents.Count -eq 1 -and
+        $null -ne $missingConversationAckGlobalNoRetryProperty -and
+        $missingConversationAckGlobalNoRetryProperty.Value -is [bool] -and [bool]$missingConversationAckGlobalNoRetryProperty.Value -and
+        [string]$missingConversationAckGlobalEvents[0].Data.RequestId -ceq $unknownRequestId -and
+        [string]$missingConversationAckGlobalEvents[0].Data.ConversationId -ceq $unknownSendConversation.Metadata.ConversationId -and
+        [string]$missingConversationAckGlobalEvents[0].Data.LeaseId -ceq [string]$ackPendingLease.LeaseId -and
+        [string]$missingConversationAckGlobalEvents[0].Data.DispatchId -ceq [string]$ackPendingLease.DispatchId) 'A failed direct finalizer preserves the exact blocked lease, missing conversation acknowledgement and single exact Boolean-true global acknowledgement.'
+
+    # Only now exercise successful Phase B conversation recovery and canonical release.
     $ackRecovery=Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
     $afterAckRecovery=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
-    $ackEvents=@($afterAckRecovery.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -eq $unknownRequestId})
-    $recoveredNoRetryProperty=$null
-    if($ackEvents.Count -eq 1 -and $null -ne $ackEvents[0].Data){$recoveredNoRetryProperty=$ackEvents[0].Data.PSObject.Properties['NoRetry']}
-    $globalAckEvents=@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object {$_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and [string]$_.Data.RequestId -eq $unknownRequestId})
-    Assert-True ($ackRecovery.Status -eq 'Acknowledged' -and $afterAckRecovery.Metadata.Status -eq 'Active' -and $ackEvents.Count -eq 1 -and
-        $null -ne $recoveredNoRetryProperty -and $recoveredNoRetryProperty.Value -is [bool] -and [bool]$recoveredNoRetryProperty.Value -and
-        (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Free') 'Recovery writes exactly one canonical Boolean-true conversation acknowledgement before releasing the global generation lane.'
-    Assert-True ($globalAckEvents.Count -eq 1) 'Unknown-outcome acknowledgement is idempotent and has one global durable acknowledgement.'
+    $ackEvents=@($afterAckRecovery.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $unknownRequestId})
+    $globalAckEvents=@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object {$_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and [string]$_.Data.RequestId -ceq $unknownRequestId})
+    $ackHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $afterAckRecovery -RequestId $unknownRequestId
+    $ackUnknownStatuses=@($ackHistory.Events|Where-Object{[string]$_.Data.Status -ceq 'OutcomeUnknown'})
+    $ackNoRetryProperty=$null
+    $globalAckNoRetryProperty=$null
+    if($ackEvents.Count -eq 1 -and $null -ne $ackEvents[0].Data){$ackNoRetryProperty=$ackEvents[0].Data.PSObject.Properties['NoRetry']}
+    if($globalAckEvents.Count -eq 1 -and $null -ne $globalAckEvents[0].Data){$globalAckNoRetryProperty=$globalAckEvents[0].Data.PSObject.Properties['NoRetry']}
+    $ackArchivePath=Join-Path (Get-Qwen36LeasePaths -BasePath $root).ArchivePath ($unknownRequestId+'.unknown.json')
+    $ackArchiveRecord=$null
+    if(Test-Path -LiteralPath $ackArchivePath -PathType Leaf){$ackArchiveRecord=Get-Content -LiteralPath $ackArchivePath -Raw -Encoding UTF8|ConvertFrom-Json}
+    Assert-True ($ackRecovery.Status -eq 'Acknowledged' -and
+        $afterAckRecovery.Metadata.Status -ceq 'Active' -and [string]$afterAckRecovery.Metadata.LastRequestId -ceq $unknownRequestId -and
+        $ackEvents.Count -eq 1 -and $null -ne $ackNoRetryProperty -and $ackNoRetryProperty.Value -is [bool] -and [bool]$ackNoRetryProperty.Value -and
+        [string]$ackEvents[0].Data.RequestId -ceq $unknownRequestId -and
+        [string]$ackEvents[0].Data.ConversationId -ceq $unknownSendConversation.Metadata.ConversationId -and
+        [string]$ackEvents[0].Data.LeaseId -ceq [string]$ackPendingLease.LeaseId -and
+        [string]$ackEvents[0].Data.DispatchId -ceq [string]$ackPendingLease.DispatchId -and
+        $ackHistory.RequestPendingEvents.Count -eq 1 -and $ackUnknownStatuses.Count -eq 1 -and $ackHistory.ActiveEvents.Count -eq 1 -and
+        [int]$ackHistory.RequestPendingEvents[0].Sequence -lt [int]$ackUnknownStatuses[0].Sequence -and
+        [int]$ackUnknownStatuses[0].Sequence -lt [int]$ackEvents[0].Sequence -and
+        [int]$ackEvents[0].Sequence -lt [int]$ackHistory.ActiveEvents[0].Sequence -and
+        $globalAckEvents.Count -eq 1 -and $null -ne $globalAckNoRetryProperty -and
+        $globalAckNoRetryProperty.Value -is [bool] -and [bool]$globalAckNoRetryProperty.Value -and
+        [string]$globalAckEvents[0].Data.ConversationId -ceq $unknownSendConversation.Metadata.ConversationId -and
+        [string]$globalAckEvents[0].Data.LeaseId -ceq [string]$ackPendingLease.LeaseId -and
+        [string]$globalAckEvents[0].Data.DispatchId -ceq [string]$ackPendingLease.DispatchId -and
+        $null -ne $ackArchiveRecord -and [string]$ackArchiveRecord.Status -ceq 'OutcomeUnknown' -and
+        [string]$ackArchiveRecord.RequestId -ceq $unknownRequestId -and
+        [string]$ackArchiveRecord.ConversationId -ceq $unknownSendConversation.Metadata.ConversationId -and
+        [string]$ackArchiveRecord.LeaseId -ceq [string]$ackPendingLease.LeaseId -and
+        [string]$ackArchiveRecord.DispatchId -ceq [string]$ackPendingLease.DispatchId -and
+        (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Free') 'Successful Phase B writes one exact Boolean-true conversation acknowledgement, preserves Pending-to-unknown-to-acknowledged-to-Active ordering, validates the request archive identity and only then frees the global lane.'
     [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root)
     Resolve-Qwen36ConversationUnknownOutcome -ConversationId $unknownSendConversation.Metadata.ConversationId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root
     $idempotentAckEvents=@((Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root).Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -eq $unknownRequestId})
@@ -2665,6 +2716,32 @@ try{
         -not [bool]$phaseBCorruptRecovery.RecoveryVerified -and
         [IO.File]::ReadAllText($phaseBCorruptPaths.ActivePath) -ceq $phaseBCorruptActiveBefore -and
         (Get-Qwen36LeaseActive -BasePath $phaseBCorruptArchive.BasePath).Status -ceq 'OutcomeUnknown') 'A contradictory pre-existing archive is detected before the canonical finalizer can release the global generation lane.'
+    # A second client must remain blocked when Phase B cannot validate the old archive.
+    $phaseBCorruptAdmissionConversation=New-Qwen36Conversation -BasePath $phaseBCorruptArchive.BasePath -SystemPrompt 'Must not enter while the prior archive is corrupt.'
+    $phaseBCorruptAdmissionRequest=[Guid]::NewGuid().ToString('N')
+    $phaseBCorruptActiveBeforeAdmission=[IO.File]::ReadAllText($phaseBCorruptPaths.ActivePath)
+    $phaseBCorruptIdentityBeforeAdmission=Get-Qwen36LeaseActive -BasePath $phaseBCorruptArchive.BasePath
+    $phaseBCorruptLeaseEventsBeforeAdmission=@(Read-Qwen36EventLog -Path $phaseBCorruptPaths.EventsPath)
+    $phaseBCorruptSecondAdmission=Enter-Qwen36InteractiveLease -ConversationId $phaseBCorruptAdmissionConversation.Metadata.ConversationId -RequestId $phaseBCorruptAdmissionRequest -PayloadSha256 (Get-Qwen36Sha256Text -Text 'second client blocked by corrupt Phase B archive') -BasePath $phaseBCorruptArchive.BasePath
+    $phaseBCorruptActiveAfterAdmission=[IO.File]::ReadAllText($phaseBCorruptPaths.ActivePath)
+    $phaseBCorruptIdentityAfterAdmission=Get-Qwen36LeaseActive -BasePath $phaseBCorruptArchive.BasePath
+    $phaseBCorruptLeaseEventsAfterAdmission=@(Read-Qwen36EventLog -Path $phaseBCorruptPaths.EventsPath)
+    $phaseBCorruptNewAcquisitions=@($phaseBCorruptLeaseEventsAfterAdmission|Where-Object{
+        $_.EventType -eq 'InteractiveLeaseAcquired' -and [string]$_.Data.RequestId -ceq $phaseBCorruptAdmissionRequest
+    })
+    Assert-True ($phaseBCorruptSecondAdmission.Status -ceq 'BlockedUnresolved' -and
+        [string]$phaseBCorruptSecondAdmission.RecoveryPhase -ceq 'GlobalNoRetryPersistedAwaitingFinalization' -and
+        -not [bool]$phaseBCorruptSecondAdmission.RecoveryVerified -and $phaseBCorruptNewAcquisitions.Count -eq 0 -and
+        $phaseBCorruptActiveBeforeAdmission -ceq $phaseBCorruptActiveAfterAdmission -and
+        [string]$phaseBCorruptIdentityAfterAdmission.Status -ceq 'OutcomeUnknown' -and
+        [string]$phaseBCorruptIdentityAfterAdmission.RequestId -ceq [string]$phaseBCorruptIdentityBeforeAdmission.RequestId -and
+        [string]$phaseBCorruptIdentityAfterAdmission.ConversationId -ceq [string]$phaseBCorruptIdentityBeforeAdmission.ConversationId -and
+        [string]$phaseBCorruptIdentityAfterAdmission.LeaseId -ceq [string]$phaseBCorruptIdentityBeforeAdmission.LeaseId -and
+        [string]$phaseBCorruptIdentityAfterAdmission.DispatchId -ceq [string]$phaseBCorruptIdentityBeforeAdmission.DispatchId -and
+        [string]$phaseBCorruptIdentityAfterAdmission.PayloadSha256 -ceq [string]$phaseBCorruptIdentityBeforeAdmission.PayloadSha256 -and
+        [int]$phaseBCorruptIdentityAfterAdmission.OwnerPid -eq [int]$phaseBCorruptIdentityBeforeAdmission.OwnerPid -and
+        [int]$phaseBCorruptIdentityAfterAdmission.OwnerThreadId -eq [int]$phaseBCorruptIdentityBeforeAdmission.OwnerThreadId -and
+        [string]$phaseBCorruptIdentityAfterAdmission.OwnerProcessStartTimeUtc -ceq [string]$phaseBCorruptIdentityBeforeAdmission.OwnerProcessStartTimeUtc) 'A failed Phase B admission neither acquires for the second client nor changes any byte or identity of the prior active lease.'
     $script:phaseBChatPromptCount=0
     $script:phaseBChatUiOutput=New-Object System.Collections.ArrayList
     function Read-Host {param([string]$Prompt) $script:phaseBChatPromptCount++;throw 'Phase B chat UI must not request a second acknowledgement.'}
