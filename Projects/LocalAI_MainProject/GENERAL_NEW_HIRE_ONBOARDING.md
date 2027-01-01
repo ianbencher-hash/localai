@@ -982,3 +982,17 @@ Implementation is authorized for exactly one normal child of `7bdb384ea371ece83f
 Cumulative compare must remain exactly the original nine paths, 15 commits ahead/0 behind. Seven protected payloads and accepted baseline pin stay unchanged. No production code or UI change. Implementation delivery is static evidence only, no tests or CI. New exact SHA then requires independent Engineering and fresh PM preflight. No tag/CI authority exists.
 
 Tag -07 and failed run #53165949643 remain immutable; -06/run #53155286294 also remain immutable. Issue #45 stays queued/inactive, one Implementation owner only. No fixed calendar deadline; retain the rolling ~40 aggregate team-working-hour outlook in future implementation orders.
+
+## 24. Current Option C gate — Issue #40 PM exact-head preflight PASS (2027-01-01)
+
+Canonical PM disposition: [Issue #40 comment #8286182931](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8286182931), recorded in `Projects/LocalAI_MainProject/PM_STATE.md` section 30. This supersedes section 23's pending Engineering/PM review wording.
+
+The sole active Issue #40 branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01` is at exact head `c030cbc60c2db2841c6e54a58b6ba2161218524b`, with required sole parent `7bdb384ea371ece83f4688229064384b3ed9afa2`. Implementation delivery #8286029412 and independent Engineering static PASS #8286104120 are complete. Fresh PM exact-head preflight is PASS.
+
+Direct compare is 1 ahead / 0 behind / 1 commit with exactly the two authorized paths: `.github/workflows/test-baseline-qwen-chat-rpg.yml` and `Tests/Baseline/Test-LocalAIRpgCrossMode.ps1`. Cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16` is 15 ahead / 0 behind and retains exactly the original nine-path set.
+
+The test now checks the complete ordered campaign ledger against the Session Journal, all required row fields, exact independently generated Qwen/Legacy ProposalId sets, zero/one/four-commit fixtures, and byte-identical Metadata/Events/Projection/Execution snapshots around reads. Later recovery/retry tests remain. The workflow guard is 15/0; reversing only the 14→15 and diagnostic substitutions restores its parent byte-for-byte. No production reader/writer/replay/adapter/UI changes. All seven protected Qwen payloads match the approved ancestor and the accepted baseline remains pinned at `4fec072e6a7696074ccc14cc88c2d9d76919d95d`.
+
+Failed tags -06/-07 and runs #53155286294/#53165949643 remain immutable failed evidence; both runs have zero artifacts. The exact candidate has zero push/PR workflow runs and no commit status checks.
+
+**Stop condition:** this is a static PM PASS only. No PowerShell parsing, tests, CI, new tag, dispatch, retry/rerun, package/artifact, QC, merge, release or target/runtime action is authorized. A future CI attempt needs its own PM authorization and fresh owner-local plus remote tag-absence checks. Issue #45 remains queued second and inactive; keep one Implementation owner. The wider rolling outlook remains approximately 40 aggregate team-working hours, not a calendar deadline.
