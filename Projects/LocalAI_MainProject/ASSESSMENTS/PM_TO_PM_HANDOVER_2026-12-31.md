@@ -1940,3 +1940,45 @@ PM's exact identity/scope verification is **PASS**. PM posted the exact-head com
 This is only the identity/scope gate needed to establish the review target. It is not formal PM acceptance, a PowerShell/test PASS, CI authorization, or target qualification. After Engineering PASS, PM must perform a fresh formal exact-head preflight before considering any separate CI/package action.
 
 No CI, workflow dispatch, tag, rerun, package/artifact, QC, installation, target journal access/repair/acknowledgement, runtime/inference, campaign, RAG, benchmark, merge or release is authorized. No target state was accessed or changed. Issue #40 remains separate. The accepted v0.1.6 tag/run/artifact remain immutable.
+
+
+
+## 42. Continuity chat 24 — Issue #40 Engineering PASS; PM preflight PASS and one-tag authorization
+
+### 42.1 Exact candidate and independent review
+
+Implementation returned exact candidate `d689c311ff872f48034e67fc6054832e65cfb850` on branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`, sole parent `c3f043f7c8d161270d2c32843601ac4ac2e6f7f2`, in Issue #40 comment [#8273729635](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8273729635).
+
+Engineering independently reviewed that exact SHA and returned **PASS** in Issue #40 comment [#8273785182](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8273785182). This closes the previous packet-ID producer-boundary blocker at source-review level.
+
+### 42.2 PM formal exact-head preflight
+
+PM independently re-fetched the branch, raw commit, source blobs, workflow, tests and exact comparisons after Engineering PASS.
+
+- Live branch points to exact d689c31; raw commit has exactly one parent, c3f043f.
+- Direct compare c3f043f...d689c31: 1 ahead / 0 behind / 1 commit; exactly four direct paths: workflow, RpgTurnContract, Test-LocalAIRpgCrossMode and Test-Qwen36RpgCampaign.
+- Cumulative compare b98f9da...d689c31: 6 ahead / 0 behind / 6 commits; exactly the same nine cumulative paths authorized in the controlling correction order. No tenth path or ancestry divergence.
+- Protected RpgCampaignCore.ps1 is unchanged from c3f043f, blob `0f104e338acfcf380e59b7b162012ffa93ef0a01`. Protected Qwen36BaselineRpg.ps1 is unchanged, blob `42640a7ca2ccbe8e9c465113931ceb5f50dd5a4f`.
+- The constructor validates original IncludedSourceEventIds before catalogue construction: string/nonblank/canonical-format/duplicate checks; exact unique canonical resolution; exact current PlayerTurnPrepared EventId, TurnId and PlayerText binding; mandatory inclusion once; one-to-one source ID/event identity and cardinality; canonical campaign ordering. The shared validator and protected legacy ProposalId correction remain unchanged by this child.
+- Workflow guard requires exactly six ahead/zero behind from b98f9da and exact nine-path membership with count and missing/extra checks. Protected Qwen/RPG payload guard remains intact. Windows PowerShell 5.1 parser, module RequiredPaths, legacy two-stage JSON, Qwen persistence/RPG tests, package tests, package build and artifact upload remain in the controlled workflow.
+- The Qwen RPG test invokes Test-LocalAIRpgCrossMode.ps1. Qwen tests cover duplicate/foreign rejection at the actual constructor handoff, no completion transport, and no writes beyond caller-prepared PlayerTurnPrepared/RpgContextPacketPrepared baseline records. Legacy tests exercise duplicate/foreign rejection before both StageInvoker and Invoke-PipelineDefinition sentinels and compare persisted campaign/provenance state.
+- The implementation branch has no PR. PR #47 remains a separate documentation-only continuity PR, OPEN / DRAFT / UNMERGED.
+
+**PM formal exact-head preflight: PASS**, recorded in Issue #40 comment [#8273903166](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8273903166).
+
+### 42.3 Execution and integration limits
+
+The candidate has zero commit statuses and zero push/pull-request workflow runs at preflight. Windows PowerShell 5.1 parsing and PowerShell synthetic suites are authored for the controlled workflow but **not yet executed** on d689c31.
+
+The real production `PipelineRunner/run.ps1 -RunRpgTurnRequestPath` dispatch through production `Invoke-PipelineDefinition` remains untested. This is a separate integration-qualification requirement and must remain explicit in later package and QC dispositions. Source review and synthetic rejection sentinels do not close it.
+
+### 42.4 One-tag authorization
+
+PM authorized exactly one annotated tag, after Owner independently checks local tag absence:
+
+- Tag: `rpg-shared-core-pm-ci-20270101-03`
+- Exact target: `d689c311ff872f48034e67fc6054832e65cfb850`
+
+PM's remote matching-ref check found only prior immutable tag -02; exact tag -03 was absent. One tag push only; do not also manually dispatch the workflow. This authorizes one exact Windows Actions CI/package attempt. PM must audit the exact tag target, push event, workflow, checkout SHA, all steps, Windows parser/tests, package build and artifact/receipt. Failed tags/runs/artifacts remain immutable; no retry, retarget or replacement tag is authorized. Independent QC may be commissioned only after PM artifact audit PASS.
+
+No target installation/rollback, target journal access/repair, runtime/inference, campaign mutation, RAG, benchmark, merge or release is authorized. Issue #45 remains separate and unchanged.
