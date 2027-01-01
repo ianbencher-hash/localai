@@ -1841,3 +1841,57 @@ A wording correction was made to PM correction order comment #8273499542. After 
 The mandatory gate order remains: **Implementation child → fresh independent Engineering exact-SHA review → PM fresh exact-head preflight after Engineering PASS → one separately PM-authorized Windows CI/package action → PM artifact audit → independent QC → PM final disposition.**
 
 No downstream authorization exists before those gates. This clarification does not change the correction's starting SHA, sole-parent requirement, four direct paths, six-commit/nine-path cumulative guard, protected paths or prohibitions.
+
+
+## 40. Continuity chat 24 — Issue #45 candidate 8c28e4c PM preflight; legacy fixture follow-up required
+
+### 40.1 Published candidate and exact Git verification
+
+Implementation returned exact candidate `8c28e4c4208ba11b03d84cd133394af98e450687` in Issue #45 comment [#8273558206](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8273558206).
+
+PM independently verified:
+- Branch `v016-lease-legacy-admission-compat-2027-01-01` points to exact 8c28e4c.
+- Raw commit object has exactly one parent: accepted source `0242f556feb6b8332e940bb8cbba926288708d08`.
+- Parent compare is exactly 1 ahead / 0 behind / 1 commit and exactly three changed paths: Qwen36BaselineInteractiveLease.ps1, Qwen36BaselineChat.ps1, and Test-Qwen36ChatPersistence.ps1.
+- No fourth path or extra commit exists.
+- Candidate has zero commit statuses, zero push workflow runs and zero pull-request workflow runs.
+- PR #47 remains OPEN / DRAFT / UNMERGED. Issue #40 was not changed.
+
+### 40.2 Source findings
+
+PM inspected all three exact candidate blobs. The admission-protocol classifier distinguishes:
+- legacy prepared/pending-before-lease records with the exact five-field acquisition-event profile;
+- markerless current v0.1.6 lease-first records with the exact seven-field acquisition-event profile;
+- new marker-bearing lease-first records with the eight-field profile and `Qwen36LeaseFirstV1` present in active state and acquisition event.
+
+The classifier validates exact request/conversation/lease/payload/owner identity, process/thread identity for current lease-first records, strict chronology and ambiguity/unknown marker failures. The shared validator separates journal-local sequence comparisons from cross-journal timestamps, keeps dispatch/byte/acknowledgement invariants, and classifies the acquired-only branch without permitting legacy records through that shortcut. The new writer persists the protocol marker to active state and acquisition event.
+
+The pending-conversation recovery caller returns immediately for `Blocked` and `BlockedUnresolved`, before rereading or writing local conversation state. The authored caller regressions snapshot the affected conversation and global files for both outcomes.
+
+These are source-level findings only. Implementation reports that PowerShell 5.1, pwsh, dotnet and PSScriptAnalyzer were unavailable. The new parser assertions and persistence tests are authored but unexecuted; no parser/test PASS is claimed.
+
+### 40.3 PM preflight blocker — invalid positive legacy fixture timestamp
+
+PM did **not** pass exact-head source preflight. In `New-Qwen36AdmissionProtocolRecoveryFixture`, the legacy branch writes RequestPrepared and RequestPending first, then sets active state `AcquiredAtUtc` to `UtcNow.AddSeconds(-1)`, and only afterward writes the acquisition event.
+
+The production validator correctly requires:
+`Prepared.AtUtc < Pending.AtUtc < Active.AcquiredAtUtc <= AcquisitionEvent.AtUtc`.
+
+The fixture instead places active acquisition about one second before the Prepared/Pending events. Its assertion currently checks Prepared < Pending < acquisition-event time but omits active.AcquiredAtUtc. Consequently the purported valid legacy fixture is guaranteed to fail the shared chronology validator. This is a deterministic static source finding, not an executed test failure. The markerless/marked lease-first timestamp setup is compatible with its own chronology and should not be indiscriminately changed.
+
+### 40.4 PM follow-up order
+
+PM posted exact preflight disposition and follow-up order in [Issue #45 comment #8273605053](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8273605053).
+
+Implementation is authorized one normal single-parent child of exact 8c28e4c, changing only:
+- `Tests/Baseline/Test-Qwen36ChatPersistence.ps1`
+
+For the legacy fixture, persist Active.AcquiredAtUtc after the durable RequestPending event and before the InteractiveLeaseAcquired event timestamp. Add an explicit assertion proving the full Prepared < Pending < active-acquisition <= acquisition-event order. Keep markerless/marked lease-first fixtures and assert active-acquisition <= acquisition-event < Prepared < Pending. Do not weaken the production chronology logic. Preserve the two production source blobs unchanged from 8c28e4c and all negative fixtures, hash chains and blocked-caller byte-preservation assertions.
+
+This is a new one-file follow-up child order; 8c28e4c and its ancestry remain immutable. No CI, tag, package/artifact, QC, target journal access/repair/acknowledgement, installation, runtime/inference, campaign, RAG, benchmark, merge or release is authorized.
+
+### 40.5 Next gate
+
+After the test-only child returns, PM verifies its exact parent and one-file direct compare, including that both production module blobs are unchanged. PM then requests a fresh independent Engineering review of the exact follow-up SHA. After Engineering PASS, PM performs a fresh formal exact-head preflight before considering any separately authorized CI/package action.
+
+Issue #45 remains separate from Issue #40. The accepted v0.1.6 source/package tag, run and artifact remain immutable; this source correction does not establish target validation or authorize a target retry. PR #47 remains OPEN / DRAFT / UNMERGED.
