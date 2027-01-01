@@ -2101,3 +2101,87 @@ A separate saved chat record in the archive shows another request rejected befor
 5. After the coherent package passes exact-source Engineering, Windows PowerShell 5.1 CI/package, artifact audit and independent QC, require separate exact-package Owner authorization and target preflight. The first owner-operated validation should be a single short ordinary chat turn and save/reopen check; only then a small 128K RPG canary. Do not repeat the 128K load test merely to diagnose the source/module mismatch.
 
 No target repair, new inference request, runtime change, lease acknowledgement, campaign mutation, RAG operation, tag, CI run, package, QC, merge or release was performed or authorized by this handover update.
+
+
+
+## 45. Continuity chat 26 — Issue #40 integrated compatibility batch: Engineering correction round and unreferenced implementation child (2027-01-01)
+
+### 45.1 Context, schedule and owner update
+
+The Project Owner reports that the immediate problem discussed in continuity chat 25 is resolved. The current deadline has been delayed by **six days** because the planned trip was rescheduled while the Owner waits out a cold snap. Treat the revised date as a relative schedule adjustment only; no exact calendar deadline was supplied in this update. Do not infer that the engineering sequence has six fewer days of work or that the delay changes any technical acceptance criteria.
+
+The Owner also reports that this conversation is now using ChatGPT **Go**. This is account/product context, not a LocalAI architecture or delivery constraint. Do not assume that switching plans increases the available context window, extends a particular conversation's lifetime, or guarantees that one assistant instance can remain active indefinitely. Preserve continuity in repository records and exact source references rather than relying on a long-lived chat session.
+
+### 45.2 Governing workstream and source lineage
+
+The active work remains the single integrated Qwen module compatibility/recovery correction authorized by Issue #40 PM superseding order [#8288266256](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8288266256), clarified by workflow guard [#8288275680](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8288275680).
+
+- Integration branch: `qwen-module-integrated-compat-2027-01-01`
+- Original integration anchor: `c030cbc60c2db2841c6e54a58b6ba2161218524b`
+- Latest accepted integration correction baseline before this Engineering cycle: `0489c17bd340d7583755cca8ea84c45f361f32fd`
+- Latest Engineering-reviewed candidate: `016ba1400323c96954809beb88e2089045d999ab`
+- Engineering review: Issue #40 comment [#8292205954](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8292205954)
+- Implementation follow-up report: Issue #40 comment [#8292251044](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8292251044)
+- Follow-up commit created but **not referenced by the branch**: `1e9f47bf4dc69b86bf71c46e6f23ef7120f48fa5`, message `Fix RPG Busy launch and stale Free pending fixture`, sole parent `016ba1400323c96954809beb88e2089045d999ab`.
+
+The first integration attempt was stopped incomplete; no change to that history or its earlier unreferenced Git blobs is implied by this update. The current recorded line includes the successful integrated correction delivery through `0489c17`, followed by the one-child candidate `016ba140` reviewed by Engineering.
+
+### 45.3 Fresh Engineering result — CHANGES REQUESTED
+
+Engineering reviewed exact candidate `016ba1400323c96954809beb88e2089045d999ab` and returned **CHANGES REQUESTED** in #8292205954.
+
+Verified by Engineering:
+- Exact sole parent: `0489c17bd340d7583755cca8ea84c45f361f32fd`.
+- Integration branch pointed to the exact candidate when reviewed.
+- Direct compare from its parent: one commit ahead / zero behind, exactly two files:
+  - `.github/workflows/test-baseline-qwen-chat-rpg.yml`
+  - `Tests/Baseline/Test-Qwen36RpgCampaign.ps1`
+- The two preceding workflow findings were corrected: package artifact output/name/ZIP/receipt paths now consistently use v0.1.4, and InteractiveLease was restored to the base protected-payload list while remaining one of the five narrow integration-tag exceptions.
+- Busy coverage was materially improved: the fixture launches a separate process intended to hold the production named mutex, then exercises production recovery, Chat display and RPG controls instead of replacing the recovery function with a mock.
+
+Two distinct test-coverage/fixture defects remained:
+1. The Busy child-process fixture referenced `$repoRoot` and `$powerShellExe` without initializing either in the test process. The workflow runs the test in a separate `powershell.exe -File` process, so parent workflow variables are not available as script-scope variables. Engineering required explicit derivation of the repository root and executable path before process launch.
+2. The Free fixture created an already-Active conversation with an already-Free lane. It did not create a stale `RequestPending` request and did not execute `Recover-Qwen36ConversationPendingRequest` → `Complete-Qwen36ConversationPendingRequestWithoutLease` → mutex reacquisition and under-mutex Free recheck. Engineering required that full route and the corresponding no-dispatch/no-bytes/rejection assertions, followed by the real Chat display and RPG controls.
+
+Engineering performed no source edits and ran no tests, PowerShell parsing, CI, package build, install or runtime operation. The review is static only; parser/test status remains **not executed**, not passed.
+
+### 45.4 Implementation follow-up — commit object exists, branch delivery failed
+
+Implementation reports that it created one normal child commit to address both findings and posted handoff #8292251044. That report claims:
+- Commit: `1e9f47bf4dc69b86bf71c46e6f23ef7120f48fa5`
+- Intended sole parent: `016ba1400323c96954809beb88e2089045d999ab`
+- Intended scope: one file, `Tests/Baseline/Test-Qwen36RpgCampaign.ps1`.
+- Busy fixture initializes `$repoRoot` using `$PSScriptRoot` and obtains the Windows PowerShell executable from `$PSHOME`, checking the file exists.
+- Free fixture creates an exact stale `RequestPending` conversation with `RequestPrepared`, a payload hash and no lease journal entries; it invokes `Recover-Qwen36ConversationPendingRequest`, then asserts the `PreDispatchRecovered` outcome, unique no-automatic-retry rejection ordered between Pending and Active, absence of dispatch/committed-byte/terminal/unknown evidence, and a still-Free lane. It then exercises the production Chat display and RPG controls.
+
+PM performed read-only GitHub verification:
+- Commit `1e9f47bf4dc69b86bf71c46e6f23ef7120f48fa5` exists; Git metadata confirms its sole parent is `016ba1400323c96954809beb88e2089045d999ab`.
+- Direct compare `016ba140... → 1e9f47bf...`: one commit ahead / zero behind, exactly `Tests/Baseline/Test-Qwen36RpgCampaign.ps1` (+62 / -8).
+- **The branch read-back remains at `016ba1400323c96954809beb88e2089045d999ab`.** Compare from `0489c17` to the branch is still one ahead / zero behind, not the expected two.
+- The commit object therefore exists but is not delivered to the authorized branch. It is unreferenced by that branch; do not describe it as the branch head or as an Engineering-ready handoff.
+- No new Engineering review exists for `1e9f47bf...`.
+
+No PM ref movement was performed. Do not move the branch on Implementation's behalf or create another commit to disguise the failed read-after-write: the next correction is to reconcile the existing commit object with the exact authorized branch, under the existing one-child sequence, after checking the current ref and confirming no intervening update. The intended next operation is a normal fast-forward branch update from `016ba140...` to `1e9f47bf...` with expected-head protection, not a force update or history rewrite. Only after live read-back proves the branch points to that exact SHA and direct/cumulative compares show the expected commit/path counts should a fresh exact-SHA Engineering review be requested.
+
+### 45.5 Current disposition and next gates
+
+**Implementation correction status: commit object created; branch publication incomplete.**  
+**Engineering disposition on 016ba140: CHANGES REQUESTED.**  
+**Candidate 1e9f47bf: not yet delivered to branch and not reviewed.**  
+**Parser/tests/CI/package/artifact/QC/installation/runtime: not run for 1e9f47bf.**
+
+Next sequence:
+1. Implementation must resolve the branch-ref delivery failure without creating another commit or changing history. Use expected-head protection and verify the exact result.
+2. PM must independently re-read the branch, commit parent, direct compare and complete cumulative 14-path allowlist against the original anchor. The correction child should add exactly the one permitted test path to the prior integrated tree; no unrelated path may move.
+3. Request a fresh independent Engineering review of exact `1e9f47bf...` only after branch publication is proven. Engineering should assess both corrected fixture routes and all preservation/bypass coverage. The new tests remain unexecuted until separately authorized CI.
+4. After Engineering PASS, perform a fresh PM exact-head preflight. CI/tag/package execution remains a separate authorization, followed by artifact audit and independent QC. Any installation or target use requires distinct Owner authorization and target preflight.
+
+The existing integrated order remains limited to the exact 14-path correction scope, the specified protected-path boundaries, one accountable Implementation owner and one normal child per correction cycle as authorized by the active sequence. No tag, workflow dispatch/rerun, CI, package, artifact, QC, install, runtime/inference, campaign/conversation mutation, RAG, merge or release is authorized by this handover update.
+
+### 45.6 Continuity and operating note
+
+The Owner explicitly wants this handover to preserve the complete working context before reviewing the newly returned departmental reports. Keep the broader project principles intact: local-first/private/offline intent; shared campaign/domain/event/projection/persistence/interaction core with two near-term routes (legacy multi-model and Qwen single-model); system-first defect mapping before changes; exact Git identity and immutable failure evidence; independent Engineering; clear PM/CI/package/QC/Owner gate separation; and no promotion of static review into runtime or target qualification.
+
+The cold snap and delayed trip are scheduling context, not technical blockers. The six-day extension should reduce schedule pressure, not encourage bypassing the review sequence. A Go plan change does not replace durable repository handover, source pins or live GitHub verification.
+
+**End of continuity update 45.**
