@@ -1832,3 +1832,12 @@ Implementation returns exact child SHA/parent; direct compare 1/0 and exactly fo
 After the child returns, PM performs fresh exact-head preflight and requests a fresh independent Engineering review of that exact SHA. Only after Engineering PASS may PM perform another exact-head preflight and consider one controlled Windows CI/package action.
 
 No CI, workflow dispatch, tag, rerun, package/artifact, QC, install/rollback, target, runtime/inference, campaign operation, RAG, benchmark, merge or release is authorized now. No target state is to be read or modified. The failed shared-core tag -02/run #53082786071/no-artifact remain immutable. Issue #45 remains a separate workstream. PR #47 remains OPEN / DRAFT / UNMERGED.
+
+
+### 39.5 Option C gate-order clarification
+
+A wording correction was made to PM correction order comment #8273499542. After Implementation returns the one child, PM may first pin/recheck the exact published object, direct parent and authorized path set so Engineering reviews the intended SHA; that limited identity/scope check is not PM acceptance, a formal post-Engineering preflight, or CI authorization.
+
+The mandatory gate order remains: **Implementation child → fresh independent Engineering exact-SHA review → PM fresh exact-head preflight after Engineering PASS → one separately PM-authorized Windows CI/package action → PM artifact audit → independent QC → PM final disposition.**
+
+No downstream authorization exists before those gates. This clarification does not change the correction's starting SHA, sole-parent requirement, four direct paths, six-commit/nine-path cumulative guard, protected paths or prohibitions.
