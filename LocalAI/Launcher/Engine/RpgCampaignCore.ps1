@@ -779,7 +779,22 @@ function Store-LocalAIRpgStateProposal {
             $existing=$existingEvents[0].Data.Proposal
             $existingSourceIds=Get-LocalAIRpgCollectionField -Object $existing -Name 'SourceEventIds' -AllowEmpty
             $existingErrors=Get-LocalAIRpgCollectionField -Object $existing -Name 'ValidationErrors' -AllowEmpty
-            $sourceShapeMatches=([string]::IsNullOrEmpty($requestedSourceShapeError) -or @($existingErrors.Value) -ccontains $requestedSourceShapeError)
+            $matchesCurrentSourceShape=(
+                [string]::IsNullOrEmpty($requestedSourceShapeError) -or
+                @($existingErrors.Value|Where-Object{[string]$_ -ceq $requestedSourceShapeError}).Count -gt 0
+            )
+            # a7c44 persisted a missing SourceEventIds field as an empty array and
+            # the legacy validator error. Accept only that exact Invalid record shape;
+            # explicit null/scalar inputs and all other legacy records remain distinct.
+            $matchesLegacyMissingSourceShape=(
+                (-not [bool]$requestedSourceField.Exists) -and
+                $requestedSources.Count -eq 0 -and
+                [string]$existing.Status -ceq 'Invalid' -and
+                $existingSourceIds.Value.Count -eq 0 -and
+                @($existingErrors.Value|Where-Object{[string]$_ -ceq 'At least one source event ID is required.'}).Count -eq 1 -and
+                @($existingErrors.Value).Count -eq 1
+            )
+            $sourceShapeMatches=($matchesCurrentSourceShape -or $matchesLegacyMissingSourceShape)
             if(-not $sourceShapeMatches -or
                [string]$existing.Operation -cne $requestedOperation -or
                (ConvertTo-LocalAIRpgCompactJson -Value $existing.Data) -cne (ConvertTo-LocalAIRpgCompactJson -Value $requestedData) -or

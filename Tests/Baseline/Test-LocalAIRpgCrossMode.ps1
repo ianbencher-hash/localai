@@ -598,6 +598,83 @@ try{
     Assert-CrossMode ([string]$desk.Credits.BalanceStatus -ceq 'Unknown') 'Read-only Campaign Desk preserves Unknown balance.'
     Assert-CrossMode (@($desk.SourceEventIds|Where-Object{[string]$_ -ceq [string]$qwenPlayerEvent.EventId}).Count -eq 1) 'Campaign Desk exposes source-event references.'
     Assert-CrossMode (@($journal|Where-Object{$_.EventType -eq 'StateProposalCommitted'}).Count -eq 1) 'Read-only Session Journal exposes explicit proposal commitment.'
+    # Cross-version stable ProposalId retry: exact invalid a7c44 persisted record.
+    # The prior writer defaulted a missing source list to @() and persisted the legacy
+    # validator message. Replaying this journal must return that record without rewrite.
+    $legacyRetryCampaign=New-LocalAIRpgCampaign -CampaignName 'Legacy stable proposal retry' -ConversationId ('legacy-retry-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot
+    $legacyRetryProposalId='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+    $legacyRetryFact='the courier printed a docking-pass receipt'
+    $legacyRetryProposal=[ordered]@{
+        Operation='RecordFact'
+        Data=[ordered]@{FactText=$legacyRetryFact}
+        EvidenceQuote=$legacyRetryFact
+    }
+    $legacyRetryCreatedAt='2026-12-31T23:59:00.0000000Z'
+    $legacyPersistedInvalidProposal=[ordered]@{
+        ProposalId=$legacyRetryProposalId
+        Operation='RecordFact'
+        Data=[ordered]@{FactText=$legacyRetryFact}
+        SourceEventIds=@()
+        EvidenceQuote=$legacyRetryFact
+        Status='Invalid'
+        RequiresUserConfirmation=$true
+        ValidationErrors=@('At least one source event ID is required.')
+        CreatedAtUtc=$legacyRetryCreatedAt
+        UpdatedAtUtc=$legacyRetryCreatedAt
+        StatusReason=''
+    }
+    [void](Write-LocalAIRpgCampaignEvent -CampaignId $legacyRetryCampaign.Metadata.CampaignId -EventType 'StateProposalStored' -Data ([ordered]@{Proposal=$legacyPersistedInvalidProposal}) -OperationId ('proposal-stored-'+$legacyRetryProposalId) -BasePath $tempRoot)
+    $legacyRetryBefore=Get-LocalAIRpgCampaign -CampaignId $legacyRetryCampaign.Metadata.CampaignId -BasePath $tempRoot
+    $legacyFactsBefore=@($legacyRetryBefore.Projection.Facts).Count
+    $legacyStoredBefore=@($legacyRetryBefore.Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $legacyRetryProposalId})
+    $legacyRetryResult=Store-LocalAIRpgStateProposal -CampaignId $legacyRetryCampaign.Metadata.CampaignId -Proposal $legacyRetryProposal -ProposalId $legacyRetryProposalId -BasePath $tempRoot
+    $legacyRetryAfter=Get-LocalAIRpgCampaign -CampaignId $legacyRetryCampaign.Metadata.CampaignId -BasePath $tempRoot
+    $legacyStoredAfter=@($legacyRetryAfter.Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $legacyRetryProposalId})
+    $legacyReopenedProposal=@($legacyRetryAfter.Projection.PendingProposals|Where-Object{[string]$_.ProposalId -ceq $legacyRetryProposalId})
+    Assert-CrossMode ($legacyRetryResult.Status -ceq 'Invalid' -and @($legacyRetryResult.ValidationErrors).Count -eq 1 -and [string]$legacyRetryResult.ValidationErrors[0] -ceq 'At least one source event ID is required.') 'Equivalent missing-source retry returns the exact legacy Invalid record and original validation error.'
+    Assert-CrossMode ($legacyStoredBefore.Count -eq 1 -and $legacyStoredAfter.Count -eq 1 -and [string]$legacyStoredAfter[0].EventId -ceq [string]$legacyStoredBefore[0].EventId) 'Legacy stable ProposalId retry does not append or replace the original StateProposalStored event.'
+    Assert-CrossMode ($legacyReopenedProposal.Count -eq 1 -and [string]$legacyReopenedProposal[0].Status -ceq 'Invalid' -and [string]$legacyReopenedProposal[0].ValidationErrors[0] -ceq 'At least one source event ID is required.') 'Reopening the legacy ledger keeps its invalid proposal visible with unchanged validation errors.'
+    Assert-CrossMode (@($legacyReopenedProposal[0].SourceEventIds).Count -eq 0 -and @($legacyRetryAfter.Projection.Facts).Count -eq $legacyFactsBefore -and @($legacyRetryAfter.Events|Where-Object{$_.EventType -eq 'StateProposalCommitted' -and [string]$_.Data.ProposalId -ceq $legacyRetryProposalId}).Count -eq 0) 'Legacy retry leaves the empty source list and canonical facts unchanged; it never commits the Invalid proposal.'
+    Assert-CrossModeThrows { Confirm-LocalAIRpgStateProposal -CampaignId $legacyRetryCampaign.Metadata.CampaignId -ProposalId $legacyRetryProposalId -Confirmation 'CONFIRM' -BasePath $tempRoot } 'An Invalid legacy proposal cannot be promoted through explicit confirmation.'
+
+    $legacyNullRetry=Copy-CrossModeMap -InputObject $legacyRetryProposal
+    $legacyNullRetry['SourceEventIds']=$null
+    Assert-CrossModeThrows { Store-LocalAIRpgStateProposal -CampaignId $legacyRetryCampaign.Metadata.CampaignId -Proposal $legacyNullRetry -ProposalId $legacyRetryProposalId -BasePath $tempRoot } 'Legacy stable ProposalId does not equate a missing source list with explicit null.'
+    $legacyScalarRetry=Copy-CrossModeMap -InputObject $legacyRetryProposal
+    $legacyScalarRetry['SourceEventIds']='one'
+    Assert-CrossModeThrows { Store-LocalAIRpgStateProposal -CampaignId $legacyRetryCampaign.Metadata.CampaignId -Proposal $legacyScalarRetry -ProposalId $legacyRetryProposalId -BasePath $tempRoot } 'Legacy stable ProposalId does not equate a missing source list with a scalar.'
+    $legacyChangedOperation=Copy-CrossModeMap -InputObject $legacyRetryProposal
+    $legacyChangedOperation['Operation']='AddUnresolvedThread'
+    Assert-CrossModeThrows { Store-LocalAIRpgStateProposal -CampaignId $legacyRetryCampaign.Metadata.CampaignId -Proposal $legacyChangedOperation -ProposalId $legacyRetryProposalId -BasePath $tempRoot } 'Legacy stable ProposalId rejects a changed operation.'
+    $legacyChangedData=Copy-CrossModeMap -InputObject $legacyRetryProposal
+    $legacyChangedData['Data']=[ordered]@{FactText='the courier printed a different receipt'}
+    Assert-CrossModeThrows { Store-LocalAIRpgStateProposal -CampaignId $legacyRetryCampaign.Metadata.CampaignId -Proposal $legacyChangedData -ProposalId $legacyRetryProposalId -BasePath $tempRoot } 'Legacy stable ProposalId rejects changed proposal data.'
+    $legacyChangedEvidence=Copy-CrossModeMap -InputObject $legacyRetryProposal
+    $legacyChangedEvidence['EvidenceQuote']='a different evidence quote'
+    Assert-CrossModeThrows { Store-LocalAIRpgStateProposal -CampaignId $legacyRetryCampaign.Metadata.CampaignId -Proposal $legacyChangedEvidence -ProposalId $legacyRetryProposalId -BasePath $tempRoot } 'Legacy stable ProposalId rejects changed evidence text.'
+    $legacyChangedSources=Copy-CrossModeMap -InputObject $legacyRetryProposal
+    $legacyChangedSources['SourceEventIds']=@('0123456789abcdef0123456789abcdef')
+    Assert-CrossModeThrows { Store-LocalAIRpgStateProposal -CampaignId $legacyRetryCampaign.Metadata.CampaignId -Proposal $legacyChangedSources -ProposalId $legacyRetryProposalId -BasePath $tempRoot } 'Legacy stable ProposalId rejects changed source IDs.'
+
+    # Same-version missing-shape retries retain the current validation contract.
+    $sameVersionRetryCampaign=New-LocalAIRpgCampaign -CampaignName 'Current stable proposal retry' -ConversationId ('current-retry-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot
+    $sameVersionRetryId='cccccccccccccccccccccccccccccccc'
+    $sameVersionRetryFirst=Store-LocalAIRpgStateProposal -CampaignId $sameVersionRetryCampaign.Metadata.CampaignId -Proposal $legacyRetryProposal -ProposalId $sameVersionRetryId -BasePath $tempRoot
+    $sameVersionStoredBefore=@((Get-LocalAIRpgCampaign -CampaignId $sameVersionRetryCampaign.Metadata.CampaignId -BasePath $tempRoot).Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $sameVersionRetryId})
+    $sameVersionRetrySecond=Store-LocalAIRpgStateProposal -CampaignId $sameVersionRetryCampaign.Metadata.CampaignId -Proposal $legacyRetryProposal -ProposalId $sameVersionRetryId -BasePath $tempRoot
+    $sameVersionRetryAfter=Get-LocalAIRpgCampaign -CampaignId $sameVersionRetryCampaign.Metadata.CampaignId -BasePath $tempRoot
+    $sameVersionStoredAfter=@($sameVersionRetryAfter.Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $sameVersionRetryId})
+    Assert-CrossMode ($sameVersionRetryFirst.Status -ceq 'Invalid' -and [string]$sameVersionRetryFirst.ValidationErrors[0] -ceq 'SourceEventIds field is missing.' -and $sameVersionRetrySecond.Status -ceq 'Invalid' -and $sameVersionStoredBefore.Count -eq 1 -and $sameVersionStoredAfter.Count -eq 1) 'Same-version stable ProposalId retry preserves the current missing-source validation error without duplication.'
+
+    # Duplicate persisted stable IDs fail closed rather than choosing one of several records.
+    $duplicateRetryCampaign=New-LocalAIRpgCampaign -CampaignName 'Duplicate stable proposal IDs' -ConversationId ('duplicate-retry-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot
+    $duplicateRetryId='dddddddddddddddddddddddddddddddd'
+    $duplicateRetryRecord=Copy-CrossModeMap -InputObject $legacyPersistedInvalidProposal
+    $duplicateRetryRecord['ProposalId']=$duplicateRetryId
+    [void](Write-LocalAIRpgCampaignEvent -CampaignId $duplicateRetryCampaign.Metadata.CampaignId -EventType 'StateProposalStored' -Data ([ordered]@{Proposal=$duplicateRetryRecord}) -OperationId 'duplicate-legacy-proposal-one' -BasePath $tempRoot)
+    [void](Write-LocalAIRpgCampaignEvent -CampaignId $duplicateRetryCampaign.Metadata.CampaignId -EventType 'StateProposalStored' -Data ([ordered]@{Proposal=$duplicateRetryRecord}) -OperationId 'duplicate-legacy-proposal-two' -BasePath $tempRoot)
+    Assert-CrossModeThrows { Store-LocalAIRpgStateProposal -CampaignId $duplicateRetryCampaign.Metadata.CampaignId -Proposal $legacyRetryProposal -ProposalId $duplicateRetryId -BasePath $tempRoot } 'Duplicate persisted ProposalId records are rejected rather than treated as retry success.'
+
     # Durable completion intent must allow recovery without asking the model to replay.
     function New-CrossModeRecoveryFixture {
         param([string]$Name,[string]$Root)
