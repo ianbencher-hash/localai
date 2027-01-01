@@ -11,11 +11,11 @@
 
 ## 0. Active PM-to-PM handover — 2027-01-01, continuity chat 26
 
-**Live documentation update:** Issue #40 workflow-only correction passed independent Engineering and PM formal preflight; a separate exact-SHA CI/tag authorization was then issued in comment [#8283715664](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283715664). Owner reports only local suffixes -01 through -05 exist; -06 is absent locally. Re-fetch all live refs before acting. This section supersedes the older #40 Stage 1 wording immediately below where they conflict.
+**Live documentation update:** Issue #40's one authorized tag run failed; diagnosis is accepted and a new bounded test + workflow-guard correction order is active in comment [#8284337662](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284337662). Exact parent is `d38aefbe25716c4acb172a887685671038ae4e20`; one child commit may touch only `Test-LocalAIRpgCrossMode.ps1` and the shared Qwen/RPG workflow. Re-fetch all live refs before acting. This section supersedes the older #40 Stage 1 wording immediately below where they conflict.
 
 ### Current queue
 
-**Issue #40 remains the sole active workstream. Source/test Engineering PASS is recorded for `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`; workflow-child Engineering PASS #8283324448 and PM formal exact-head preflight PASS #8283473646 are recorded for exact SHA `d38aefbe25716c4acb172a887685671038ae4e20`. The one authorized annotated tag `rpg-shared-core-pm-ci-20270101-06` targets that SHA. Its one push-triggered Actions run #53155286294 (attempt 1) has FAILED in the synthetic RPG cross-mode test. Windows PowerShell 5.1 parsing passed; chat/persistence passed 225 assertions; cross-mode stopped at the one-item SourceEventIds reader assertion in `Test-LocalAIRpgCrossMode.ps1:695`. Installer/package/artifact stages were skipped; no artifact was produced. A diagnosis-only order #8283797374 is active; no correction, rerun or retry is authorized. Issue #45 remains second and inactive. There is one Implementation owner; do not run parallel assignments.**
+**Issue #40 remains the sole active workstream. The exact reviewed source/workflow candidate is `d38aefbe25716c4acb172a887685671038ae4e20`. Tag `rpg-shared-core-pm-ci-20270101-06` and failed run #53155286294 (attempt 1) are immutable evidence. CI parser/source/module checks passed; chat/persistence passed 225 assertions; cross-mode failed at the one-item output-unrolling assertion in `Test-LocalAIRpgCrossMode.ps1:695`; no package/artifact was produced. Diagnosis #8284147659 is accepted. Current authorized correction order is #8284337662: one child of `d38aefbe25716c4acb172a887685671038ae4e20`, exactly two paths (cross-mode test and workflow guard), with guard 13 → 14 and diagnostic thirteen → fourteen. No test, CI, rerun or retry is authorized at this stage. Issue #45 remains second and inactive. There is one Implementation owner; do not run parallel assignments.**
 
 #### Issue #40 — implementation delivered; two-commit deviation accepted for review only
 
@@ -36,8 +36,11 @@
 - Exact-SHA all-event Actions query: 0 runs; combined status: no checks. Remote proposed tag `rpg-shared-core-pm-ci-20270101-06` is absent. **Owner reports local tags suffixes -01 through -05 only, so -06 is owner-confirmed absent locally (not directly inspectable by PM).** Failed tag `-05` and run #53142943055 remain immutable.
 - **Separate CI/tag authorization:** [#8283715664](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283715664). Exactly one annotated tag `rpg-shared-core-pm-ci-20270101-06` was created and pushed targeting exact SHA `d38aefbe25716c4acb172a887685671038ae4e20`. Tag object: `91ec25b755442984a2e10efd4d63b707e6a5af8c`; it is annotated and dereferences to the required commit.
 - **Completed failed run:** [Actions run #53155286294](https://github.com/ianbencher-hash/localai/actions/runs/53155286294), event `push`, exact head SHA `d38aefbe25716c4acb172a887685671038ae4e20`, tag `rpg-shared-core-pm-ci-20270101-06`, attempt 1; job ID `164603420843`. Steps: setup PASS, exact checkout PASS, Windows PowerShell 5.1 parser/source/module/pipeline PASS. `Test-Qwen36ChatPersistence.ps1` PASS (225 assertions). `Test-Qwen36RpgCampaign.ps1` fails because the shared `Test-LocalAIRpgCrossMode.ps1` stops at line 695: `Projection source reader preserves a one-item record SourceEventIds list.` Test entry is `Test-Qwen36RpgCampaign.ps1:566`. Installer tests, package build, artifact upload, PM101 source-boundary and PR8 source-boundary checks were skipped. Artifact query returned zero artifacts; no package or SHA-256 receipt exists.
-- **PM CI audit / diagnosis-only order:** [#8283797374](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283797374). Initial PM trace indicates the reader outputs via the PowerShell pipeline; its known production consumers wrap the call in `@(...)`, while direct one-item test variable assignments at lines 694 and 700 omit that normalization. The first failing assertion is line 695; the second one-item Credits assertion at 700–701 is not reached. This is only a preliminary hypothesis; Implementation must map all producers/writers/replay/readers/callers and cardinalities before a correction is considered.
-- **Hard stop:** tag and run are immutable failed evidence. No second tag, workflow_dispatch, rerun, retry, source/test/workflow edits, package/artifact, QC, merge, release or target operation is authorized. Diagnosis only; no source edits or commits. Issue #45 remains queued second and inactive.
+- **PM CI audit / diagnosis-only order:** [#8283797374](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283797374).
+- **Completed diagnosis:** [#8284147659](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284147659). Root cause accepted: direct assignment of one enumerable PowerShell pipeline output produces a scalar string; indexing `[0]` reads its first character. Existing production consumers normalize the helper output with `@(...)`. The two one-item test assignments at lines 694 and 700 require normalization; do not modify the shared helper.
+- **PM scope decisions:** historical semantic source-reference validation during committed-event replay is deferred to separate hardening with an explicit historical-ledger compatibility policy. Duplicate IDs within one newly submitted proposal should be rejected at proposal validation, consistent with the TurnRequest uniqueness contract, but that change is deferred to separate scope. Global de-duplication across different projection records remains valid.
+- **Current correction order:** [#8284337662](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284337662). Required sole parent/current head `d38aefbe25716c4acb172a887685671038ae4e20`; one normal child commit only; exactly two paths: `Tests/Baseline/Test-LocalAIRpgCrossMode.ps1` and `.github/workflows/test-baseline-qwen-chat-rpg.yml`. Normalize only `$oneFactReferences` and `$oneBalanceReferences` assignments with `@(...)`, leaving assertions unchanged. In the same commit update the shared-tag guard 13 → 14 and diagnostic thirteen-commit → fourteen-commit. Preserve behind-by zero and all guard boundaries. Direct compare after delivery: 1 ahead / 0 behind / 1 commit / exactly two paths. Cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16`: 14 ahead / 0 behind with exactly the original nine unique paths.
+- After delivery: independent Engineering review and fresh PM preflight. No test execution, CI, tag, rerun, retry, package/artifact or QC work is authorized by the correction order. Tag `-06` and run #53155286294 remain immutable; Issue #45 remains queued second and inactive.
 
 The correction order required one normal child commit. Implementation instead delivered two normal linear commits. PM accepts this as a **bounded process deviation for Engineering review only**, not literal compliance and not functional acceptance. Commit 1 is the commissioned correction. Commit 2 changes only the already-permitted `RpgCampaignCore.ps1` path, restoring incidental variable names without altering the new resolver; the test file is unchanged from commit 1. Both commits remain intact. No amend/rebase/force-push/history rewrite is authorized or needed.
 
@@ -51,7 +54,7 @@ PM's static source review found the intended invariant is applied at proposal va
 
 **Validation boundary:** Implementation reports no `powershell.exe` or `pwsh` in its environment. Windows PowerShell 5.1 parsing and tests were not executed. Static checks are not runtime/test evidence.
 
-**Current state:** tag creation/push completed within #8283715664. Exact tag object `91ec25b755442984a2e10efd4d63b707e6a5af8c` dereferences to the authorized SHA. Its one authorized push-triggered run #53155286294, attempt 1, completed with failure. Windows PowerShell 5.1 parser/source/module/pipeline checks passed; `Test-Qwen36ChatPersistence.ps1` passed 225 assertions; shared RPG cross-mode stopped at the one-item record SourceEventIds assertion. Installer tests, package build and artifact upload were skipped; no artifact exists. PM recorded CI audit and diagnosis-only order #8283797374. No code changes, new tags, dispatch, rerun, retry, package/artifact, QC or target action is authorized until a separate correction order. Failed tag `rpg-shared-core-pm-ci-20270101-05` and run #53142943055 remain immutable.
+**Current state:** tag creation/push completed within #8283715664. Exact tag object `91ec25b755442984a2e10efd4d63b707e6a5af8c` dereferences to `d38aefbe25716c4acb172a887685671038ae4e20`. Run #53155286294 attempt 1 failed on the single-item SourceEventIds test-shape assertion; chat/persistence (225 assertions) and Windows PowerShell 5.1 parser/source/module checks passed. Installer/package/artifact steps were skipped. Diagnosis #8284147659 is accepted. Current correction is authorized only under #8284337662, two paths and one child commit. No test execution, new tag, dispatch, rerun, retry or package/artifact work. Tag -06 and run #53155286294 remain immutable; failed tag -05/run #53142943055 also remain immutable.
 
 #### Issue #45 — diagnosis accepted; queued second, not authorized
 
@@ -355,3 +358,43 @@ For other participating chats:
 - Any continuity chat should read this file first, verify live GitHub, retrieve newer controlling PR comments/orders and preserve explicit distinctions between proposal, authorization, source validation, target installation and qualification.
 
 Never let an assistant-generated proposal silently become a PM order. Record supersession explicitly. Keep this document public-safe; do not add private conversation exports, credentials, personal details, target workspace contents, RAG data, raw benchmark payloads or model assets.
+
+
+## 25. Issue #40 accepted diagnosis and bounded correction order — 2027-01-01
+
+This is the current controlling Issue #40 implementation state. It supersedes the prior diagnosis-only stop in #8283797374 and the pre-correction queue wording above.
+
+### Exact evidence and root cause
+
+- Current branch head remains `d38aefbe25716c4acb172a887685671038ae4e20`.
+- Failed annotated tag `rpg-shared-core-pm-ci-20270101-06`, tag object `91ec25b755442984a2e10efd4d63b707e6a5af8c`, targets that exact SHA.
+- Run [#53155286294](https://github.com/ianbencher-hash/localai/actions/runs/53155286294), push, attempt 1: completed failure. PowerShell 5.1 parse/source/module checks passed; chat/persistence passed 225 assertions; the shared cross-mode test failed at `Test-LocalAIRpgCrossMode.ps1:695`. Installer, package, artifact and downstream boundary steps were skipped; artifact list is empty.
+- Complete Implementation diagnosis: [#8284147659](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284147659). Accepted cause is PowerShell pipeline enumeration: one function-emitted string assigned directly becomes scalar, so `[0]` indexes the first character. Both one-item test assignments at lines 694 and 700 require array normalization. Existing production callers already normalize with `@(...)`; no production reader change is justified.
+
+### Explicit scope decisions
+
+1. Defer semantic validation of source references during historical `StateProposalCommitted` replay to separate hardening. Define historical-ledger compatibility before authorizing any change.
+2. Set the future input policy that duplicate source IDs inside a newly submitted proposal must be rejected at proposal validation, consistent with TurnRequest's uniqueness rule. Defer implementation/tests to separate scope. The projection reader may still globally de-duplicate references across distinct projection records.
+3. Neither issue is part of the current CI correction.
+
+### Active correction order
+
+PM correction order: [#8284337662](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284337662).
+
+- Branch: `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`.
+- Required exact parent/current head: `d38aefbe25716c4acb172a887685671038ae4e20`.
+- Exactly one normal child commit, with that sole parent.
+- Exactly two permitted paths:
+  1. `Tests/Baseline/Test-LocalAIRpgCrossMode.ps1`: wrap the existing `$oneFactReferences` and `$oneBalanceReferences` helper-call assignments in `@(...)`. Keep both assertions unchanged; no other test change.
+  2. `.github/workflows/test-baseline-qwen-chat-rpg.yml`: because the new child increases the cumulative compare count from 13 to 14, change only the shared-core guard expected `ahead_by` 13 → 14 and diagnostic thirteen-commit → fourteen-commit. Keep `behind_by -eq 0`.
+- Preserve fixed source ancestor, exact nine-path array/set comparison, protected Qwen payload fence, accepted baseline pin, shared-tag prefix, PM101 package-only branch, triggers, dispatch configuration and all existing steps.
+- Direct compare from parent after delivery: 1 ahead / 0 behind / 1 commit / exactly those two paths.
+- Cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16`: 14 ahead / 0 behind / exactly the original nine unique paths.
+- The test file was already an approved cumulative path; no tenth path is added.
+- No tests/PowerShell execution, CI, tag, rerun, retry, package, artifact or QC action is authorized by this correction order.
+
+### Next gates and immutable boundary
+
+After delivery, require independent Engineering review of the exact child and a fresh PM exact-head preflight. Any later CI run requires its own separate PM authorization and a new owner-confirmed local plus remote tag-absence check. Do not select or create a new tag now.
+
+The failed tag `rpg-shared-core-pm-ci-20270101-06` and run #53155286294 are immutable evidence; do not delete, move, mutate or rerun them. Issue #45 remains queued second and inactive. Preserve one active Implementation owner.
