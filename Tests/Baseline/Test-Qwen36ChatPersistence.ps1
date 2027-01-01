@@ -116,6 +116,66 @@ function Invoke-LeaseWorker {
     if(-not(Test-Path -LiteralPath $resultPath -PathType Leaf)){throw ('Lease worker produced no result ('+$Mode+').')}
     return (Get-Content -LiteralPath $resultPath -Raw -Encoding UTF8|ConvertFrom-Json)
 }
+function Invoke-Qwen36TestAbandonedMutexOwnerThread {
+    param([Parameter(Mandatory=$true)][string]$MutexName)
+    if($null -eq ('LocalAIQwen36AbandonedMutexThreadFixture' -as [type])){
+        Add-Type -TypeDefinition @'
+using System;
+using System.Threading;
+
+public static class LocalAIQwen36AbandonedMutexThreadFixture
+{
+    public static Mutex MutexHandle;
+    public static Thread OwnerThread;
+    public static int OwnerThreadManagedId;
+    public static bool Acquired;
+    public static string Failure;
+
+    public static int Abandon(string mutexName)
+    {
+        MutexHandle = new Mutex(false, mutexName);
+        OwnerThreadManagedId = 0;
+        Acquired = false;
+        Failure = null;
+        OwnerThread = new Thread(new ThreadStart(delegate()
+        {
+            try
+            {
+                try { MutexHandle.WaitOne(); Acquired = true; }
+                catch (AbandonedMutexException) { Acquired = true; }
+                OwnerThreadManagedId = Thread.CurrentThread.ManagedThreadId;
+            }
+            catch (Exception error) { Failure = error.ToString(); }
+        }));
+        OwnerThread.IsBackground = true;
+        OwnerThread.Start();
+        if (!OwnerThread.Join(TimeSpan.FromSeconds(10)))
+            throw new TimeoutException("Synthetic mutex owner thread did not terminate.");
+        if (OwnerThread.IsAlive || !Acquired || OwnerThreadManagedId <= 0)
+            throw new InvalidOperationException("Synthetic mutex owner thread did not acquire and abandon the mutex: " + Failure);
+        return OwnerThreadManagedId;
+    }
+
+    public static void DisposeHandle()
+    {
+        if (MutexHandle != null)
+        {
+            MutexHandle.Dispose();
+            MutexHandle = null;
+        }
+    }
+}
+'@ -ErrorAction Stop
+    }
+    return [LocalAIQwen36AbandonedMutexThreadFixture]::Abandon($MutexName)
+}
+
+function Close-Qwen36TestAbandonedMutexOwnerThread {
+    if($null -ne ('LocalAIQwen36AbandonedMutexThreadFixture' -as [type])){
+        [LocalAIQwen36AbandonedMutexThreadFixture]::DisposeHandle()
+    }
+}
+
 function Set-Qwen36TestLeaseJournalMutation {
     param([Parameter(Mandatory=$true)][string]$BasePath,[Parameter(Mandatory=$true)][string]$RequestId,[Parameter(Mandatory=$true)][string]$Mutation)
     $paths=Get-Qwen36LeasePaths -BasePath $BasePath
@@ -177,7 +237,8 @@ function New-Qwen36AdmissionProtocolRecoveryFixture {
     param(
         [Parameter(Mandatory=$true)][string]$Name,
         [ValidateSet('LegacyPreparedPendingLease','LeaseFirstMarkerless','LeaseFirstMarked')][string]$Protocol,
-        [int]$OwnerPid=2000000000
+        [int]$OwnerPid=2000000000,
+        [int]$OwnerThreadId=17
     )
     $basePath=Join-Path $root ('AdmissionProtocol-'+$Name)
     $conversation=New-Qwen36Conversation -BasePath $basePath -SystemPrompt ('Synthetic admission protocol recovery fixture '+$Name+'.')
@@ -209,7 +270,7 @@ function New-Qwen36AdmissionProtocolRecoveryFixture {
     }
     $state=[ordered]@{
         SchemaVersion=1;Status='Acquired';LeaseId=$leaseId;RequestId=$requestId;ConversationId=$conversationId
-        PayloadSha256=$payloadSha;OwnerPid=$OwnerPid;OwnerThreadId=17
+        PayloadSha256=$payloadSha;OwnerPid=$OwnerPid;OwnerThreadId=$OwnerThreadId
         AcquiredAtUtc=$activeAcquiredAtUtc;UpdatedAtUtc=[DateTime]::UtcNow.ToString('o')
         DispatchId='';RequestBytesCommitted=0;Outcome='InProgress';ResponseSha256='';HttpStatus=0;Reason='';TerminalAtUtc=''
     }
@@ -224,7 +285,7 @@ function New-Qwen36AdmissionProtocolRecoveryFixture {
         LeaseId=$leaseId;RequestId=$requestId;ConversationId=$conversationId;PayloadSha256=$payloadSha;OwnerPid=$OwnerPid
     }
     if($Protocol -ne 'LegacyPreparedPendingLease'){
-        $acquiredData.OwnerThreadId=17
+        $acquiredData.OwnerThreadId=$OwnerThreadId
         $acquiredData.OwnerProcessStartTimeUtc=[string]$active.OwnerProcessStartTimeUtc
         if($Protocol -ceq 'LeaseFirstMarked'){$acquiredData.AdmissionProtocol='Qwen36LeaseFirstV1'}
     }
@@ -2296,6 +2357,61 @@ try{
     Assert-True ((Get-Qwen36LeaseOwnerState -Active $sameOwner).State -ceq 'Running') 'Matching PID and process-start timestamp identify the original live owner.'
     Assert-True ((Get-Qwen36LeaseOwnerState -Active $reusedOwner).State -ceq 'PidReused') 'A live PID with a different process-start timestamp is identified as PID reuse.'
     Assert-True ((Get-Qwen36LeaseOwnerState -Active $legacyOwner).State -ceq 'IdentityUnavailable') 'A legacy live PID without process-start identity fails closed.'
+
+    # The mutex owner thread can die while its PowerShell process remains alive.
+    # The original AbandonedMutexException must survive Enter's release/reacquire
+    # handoff and remain bound to the exact persisted owner/lease identity.
+    $abandonedThreadFixture=$null
+    try{
+        $abandonedMutexName=[string](Get-Qwen36LeasePaths -BasePath $root).MutexName
+        $abandonedOwnerThreadId=Invoke-Qwen36TestAbandonedMutexOwnerThread -MutexName $abandonedMutexName
+        $abandonedThreadFixture=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'same-process-abandoned-owner-thread' -Protocol 'LeaseFirstMarked' -OwnerPid $PID -OwnerThreadId $abandonedOwnerThreadId
+        $abandonedOwnerState=Get-Qwen36LeaseOwnerState -Active $abandonedThreadFixture.Active
+        Assert-True ($abandonedOwnerThreadId -ne [Threading.Thread]::CurrentThread.ManagedThreadId -and
+            -not [LocalAIQwen36AbandonedMutexThreadFixture]::OwnerThread.IsAlive -and
+            [int]$abandonedThreadFixture.Active.OwnerPid -eq $PID -and
+            [string]$abandonedThreadFixture.Active.OwnerProcessStartTimeUtc -ceq $currentStart -and
+            [string]$abandonedOwnerState.State -ceq 'Running') 'Fixture has a terminated mutex-owning thread but the exact recorded PowerShell process instance is still running.'
+
+        $abandonedTrigger=New-Qwen36Conversation -BasePath $abandonedThreadFixture.BasePath -SystemPrompt 'Trigger admission must recover an abandoned owner thread.'
+        $abandonedTriggerRequest=[Guid]::NewGuid().ToString('N')
+        $abandonedAdmission=Enter-Qwen36InteractiveLease -ConversationId $abandonedTrigger.Metadata.ConversationId -RequestId $abandonedTriggerRequest -PayloadSha256 (Get-Qwen36Sha256Text -Text 'abandoned-thread-trigger') -BasePath $abandonedThreadFixture.BasePath
+        $abandonedActiveAfter=Get-Qwen36LeaseActive -BasePath $abandonedThreadFixture.BasePath
+        $abandonedConversationAfter=Get-Qwen36Conversation -ConversationId $abandonedThreadFixture.ConversationId -BasePath $abandonedThreadFixture.BasePath
+        Assert-True ($abandonedAdmission.Status -ceq 'BlockedUnresolved' -and
+            [string]$abandonedAdmission.RecoveryPhase -ceq 'UnknownReconciledAwaitingNoRetry' -and
+            [bool]$abandonedAdmission.RecoveryVerified -and
+            [string]$abandonedActiveAfter.Status -ceq 'OutcomeUnknown' -and
+            [string]$abandonedActiveAfter.RequestId -ceq $abandonedThreadFixture.RequestId) 'Real admission recovery preserves the original abandoned-mutex signal after reacquisition instead of returning OwnerStillActive.'
+        Assert-True (@($abandonedConversationAfter.Events|Where-Object{
+            $_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $abandonedThreadFixture.RequestId
+        }).Count -eq 1 -and
+            [string]$abandonedConversationAfter.Metadata.Status -ceq 'OutcomeUnknown') 'Same-process abandoned-thread recovery reconciles exactly the prior conversation/request once.'
+
+        # The wrapper must reject stale abandonment evidence if a different lease
+        # identity is present when it reacquires the mutex.
+        $staleEvidenceFixture=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'abandoned-evidence-stale-tuple' -Protocol 'LeaseFirstMarked'
+        $staleExpected=Get-Qwen36LeaseIdentitySummary -Active $staleEvidenceFixture.Active
+        $staleCurrent=Get-Qwen36LeaseActive -BasePath $staleEvidenceFixture.BasePath
+        $staleCurrent.LeaseId=[Guid]::NewGuid().ToString('N')
+        Set-Qwen36LeaseActive -State $staleCurrent -BasePath $staleEvidenceFixture.BasePath
+        $staleActiveBefore=[IO.File]::ReadAllText((Get-Qwen36LeasePaths -BasePath $staleEvidenceFixture.BasePath).ActivePath)
+        $staleEventsBefore=[IO.File]::ReadAllText((Get-Qwen36LeasePaths -BasePath $staleEvidenceFixture.BasePath).EventsPath)
+        $staleEvidenceResult=Recover-Qwen36AbandonedInteractiveLease -BasePath $staleEvidenceFixture.BasePath -PriorMutexWasAbandoned -ExpectedLeaseIdentity $staleExpected
+        Assert-True ($staleEvidenceResult.Status -ceq 'Blocked' -and
+            [string]$staleEvidenceResult.RecoveryPhase -ceq 'LeaseIdentityChangedBeforeRecovery' -and
+            [IO.File]::ReadAllText((Get-Qwen36LeasePaths -BasePath $staleEvidenceFixture.BasePath).ActivePath) -ceq $staleActiveBefore -and
+            [IO.File]::ReadAllText((Get-Qwen36LeasePaths -BasePath $staleEvidenceFixture.BasePath).EventsPath) -ceq $staleEventsBefore) 'Recovery refuses stale abandonment evidence when the persisted active lease tuple has changed.'
+    }finally{
+        if($null -ne $abandonedThreadFixture){
+            $cleanupActive=Get-Qwen36LeaseActive -BasePath $abandonedThreadFixture.BasePath
+            if([string]$cleanupActive.Status -ne 'Free'){
+                $cleanupActive.Status='Free';$cleanupActive.Outcome='SyntheticTestCleanup'
+                Set-Qwen36LeaseActive -State $cleanupActive -BasePath $abandonedThreadFixture.BasePath
+            }
+        }
+        Close-Qwen36TestAbandonedMutexOwnerThread
+    }
 
     # The acknowledgement control presents the exact global identity and requires
     # the operator to select that RequestId before entering the no-retry phrase.

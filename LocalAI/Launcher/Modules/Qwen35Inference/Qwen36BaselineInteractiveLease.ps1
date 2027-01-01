@@ -77,8 +77,20 @@ function Get-Qwen36LeaseIdentitySummary {
         AcquiredAtUtc=[string]$Active.AcquiredAtUtc
         UpdatedAtUtc=[string]$Active.UpdatedAtUtc
         RequestBytesCommitted=$bytes
+        PayloadSha256=[string]$Active.PayloadSha256
         Reason=[string]$Active.Reason
     }
+}
+
+function Test-Qwen36LeaseIdentityMatches {
+    param([Parameter(Mandatory=$true)]$Active,[Parameter(Mandatory=$true)]$Expected)
+    foreach($fieldName in @('RequestId','ConversationId','LeaseId','DispatchId','OwnerPid','OwnerThreadId','OwnerProcessStartTimeUtc','PayloadSha256')){
+        $activeField=$Active.PSObject.Properties[$fieldName]
+        $expectedField=$Expected.PSObject.Properties[$fieldName]
+        if($null -eq $activeField -or $null -eq $expectedField){return $false}
+        if(-not [string]::Equals([string]$activeField.Value,[string]$expectedField.Value,[System.StringComparison]::Ordinal)){return $false}
+    }
+    return $true
 }
 
 function Get-Qwen36LeaseOwnerState {
@@ -1108,7 +1120,7 @@ function Enter-Qwen36InteractiveLease {
             # Release this admission scope before Phase B can reacquire the same mutex.
             Close-Qwen36LeaseMutex -Mutex $mutex -OwnsMutex $ownsMutex
             $mutex=$null;$ownsMutex=$false
-            $recovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $BasePath
+            $recovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $BasePath -PriorMutexWasAbandoned:([bool]$abandoned) -ExpectedLeaseIdentity $previousIdentity
             $recoveryPhase=[string]$recovery.RecoveryPhase
             if($recoveryPhase -notin @('AcknowledgementFinalized','PreDispatchRecovered','TerminalRecovered','Free')){
                 $status=if([string]$recovery.Status -eq 'Busy'){'Busy'}else{'BlockedUnresolved'}
@@ -1134,12 +1146,7 @@ function Enter-Qwen36InteractiveLease {
                 }
             }
             $active=Get-Qwen36LeaseActive -BasePath $BasePath
-            $samePriorLease=(
-                [string]$active.RequestId -ceq [string]$previousIdentity.RequestId -and
-                [string]$active.ConversationId -ceq [string]$previousIdentity.ConversationId -and
-                [string]$active.LeaseId -ceq [string]$previousIdentity.LeaseId -and
-                [string]$active.DispatchId -ceq [string]$previousIdentity.DispatchId
-            )
+            $samePriorLease=Test-Qwen36LeaseIdentityMatches -Active $active -Expected $previousIdentity
             if(-not $samePriorLease -or [string]$active.Status -cne 'Free'){
                 Close-Qwen36LeaseMutex -Mutex $mutex -OwnsMutex $ownsMutex;$mutex=$null;$ownsMutex=$false
                 return [pscustomobject]@{
@@ -1279,7 +1286,7 @@ function Complete-Qwen36VerifiedAbandonedLeasePhaseB {
     }
 }
 function Recover-Qwen36AbandonedInteractiveLease {
-    param([string]$BasePath='')
+    param([string]$BasePath='',[bool]$PriorMutexWasAbandoned=$false,$ExpectedLeaseIdentity=$null)
     $paths=Get-Qwen36LeasePaths -BasePath $BasePath
     $mutex=[System.Threading.Mutex]::new($false,$paths.MutexName);$owns=$false;$abandoned=$false
     $recovery=$null
@@ -1293,6 +1300,32 @@ function Recover-Qwen36AbandonedInteractiveLease {
             return [pscustomobject]@{Status='Free';RecoveryPhase='Free';RecoveryVerified=$true;Recovered=$false}
         }
         $identity=Get-Qwen36LeaseIdentitySummary -Active $active
+        if($null -ne $ExpectedLeaseIdentity -and -not (Test-Qwen36LeaseIdentityMatches -Active $active -Expected $ExpectedLeaseIdentity)){
+            return [pscustomobject]@{
+                Status='Blocked';RecoveryPhase='LeaseIdentityChangedBeforeRecovery';RecoveryVerified=$false;Recovered=$false
+                RequestId=[string]$active.RequestId;ConversationId=[string]$active.ConversationId
+                PreviousRequestId=[string]$active.RequestId;PreviousConversationId=[string]$active.ConversationId
+                PreviousLeaseId=[string]$active.LeaseId;PreviousDispatchId=[string]$active.DispatchId
+                PreviousLease=$identity;Lease=$identity
+                Reason='The active lease identity changed after the original mutex observation. The stale recovery handoff was not applied.'
+            }
+        }
+        if($PriorMutexWasAbandoned){
+            if($null -eq $ExpectedLeaseIdentity){
+                return [pscustomobject]@{
+                    Status='Blocked';RecoveryPhase='AbandonedEvidenceUnbound';RecoveryVerified=$false;Recovered=$false
+                    RequestId=[string]$active.RequestId;ConversationId=[string]$active.ConversationId
+                    PreviousRequestId=[string]$active.RequestId;PreviousConversationId=[string]$active.ConversationId
+                    PreviousLeaseId=[string]$active.LeaseId;PreviousDispatchId=[string]$active.DispatchId
+                    PreviousLease=$identity;Lease=$identity
+                    Reason='The original abandoned-mutex signal has no exact prior lease identity; recovery remains blocked.'
+                }
+            }
+            # WaitOne normally succeeds here because Enter released the abandoned
+            # mutex before this wrapper reacquired it. Preserve the original signal,
+            # but bind it to the exact active lease and owner tuple observed earlier.
+            $abandoned=$true
+        }
         $ownerState=Get-Qwen36LeaseOwnerState -Active $active
         if([string]$active.Status -cne 'OutcomeUnknown' -and -not $abandoned -and [string]$ownerState.State -notin @('Exited','PidReused')){
             return [pscustomobject]@{
