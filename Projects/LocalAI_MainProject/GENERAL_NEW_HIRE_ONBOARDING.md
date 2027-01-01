@@ -897,3 +897,29 @@ PM CI audit and diagnosis-only order: [#8283797374](https://github.com/ianbenche
 Implementation must map the complete producer → writer → event replay → projection → source-reader → consumer/caller route; all supported record collections; zero/one/multiple cardinality behavior; deduplication/order; malformed/missing/null/scalar shapes; Qwen and Legacy paths; Campaign Desk, Qwen context packet, TurnRequest/source catalogue and all test callers. Include all assertions after line 695 that were skipped, and distinguish test-consumer misuse from any public return-contract or production defect.
 
 **Diagnosis only. No source/test/workflow edits, commits, new tags, workflow dispatch, rerun, retry, package/artifact, QC, merge, release or target operation is authorized.** Preserve tag/run/logs as immutable failed evidence. Issue #45 stays queued second and inactive.
+
+
+## 25. Issue #40 accepted diagnosis and bounded correction order — 2027-01-01
+
+This supersedes the diagnosis-only stop in section 24. Read live `PM_STATE.md` and Issue #40 comment #8284337662 before acting.
+
+### Diagnosis and policy
+
+The failed run #53155286294 (attempt 1, exact SHA `d38aefbe25716c4acb172a887685671038ae4e20`) passed Windows PowerShell 5.1 parser/source/module validation and the Qwen chat/persistence suite (225 assertions), then failed at `Test-LocalAIRpgCrossMode.ps1:695`. No installer, package or artifact step ran; zero artifacts exist.
+
+Accepted diagnosis #8284147659: a function emits individual PowerShell pipeline objects. With one result, direct assignment yields a scalar string, so `[0]` returns its first character. The two single-item test captures at lines 694 and 700 need `@(...)`; production Campaign Desk and Qwen context packet callers already normalize the shared enumerable output. Do not change the production reader.
+
+PM decisions: (a) defer semantic source-reference validation for historical committed-event replay until a separate hardening work item defines old-ledger compatibility; (b) future newly submitted proposals must reject duplicate SourceEventIds, consistent with TurnRequest's duplicate-free contract, but implementation/tests are deferred; (c) global deduplication across different projection records remains valid. None of these policy topics is in this current correction.
+
+### Current authorized correction
+
+Formal PM correction order: [#8284337662](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284337662).
+
+- Branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`; required sole parent/current head `d38aefbe25716c4acb172a887685671038ae4e20`.
+- One normal child commit only; exactly two paths:
+  1. `Tests/Baseline/Test-LocalAIRpgCrossMode.ps1`: wrap only `$oneFactReferences` and `$oneBalanceReferences` direct helper assignments in `@(...)`; retain assertions unchanged.
+  2. `.github/workflows/test-baseline-qwen-chat-rpg.yml`: update shared-tag guard 13 → 14 and diagnostic thirteen-commit → fourteen-commit; retain behind-by zero and every other workflow boundary.
+- The workflow adjustment is mandatory because the new child increases the count from fixed ancestor `b98f9da4ac6b881af39be66bc762961814f37e16` to 14. The cumulative changed path set must remain exactly the original nine (the test path is already in that set).
+- Expected direct compare: 1 ahead / 0 behind / 1 commit / exactly two paths. Expected cumulative compare: 14 ahead / 0 behind / exactly the original nine paths.
+- After delivery: fresh independent Engineering review then fresh PM exact-head preflight.
+- No tests, CI, tag, dispatch, rerun, retry, package, artifact or QC authorized now. Failed tag `rpg-shared-core-pm-ci-20270101-06` and run #53155286294 are immutable. Any later CI needs a separate PM order and owner local+remote absence check for a new tag. Issue #45 remains queued second and inactive.
