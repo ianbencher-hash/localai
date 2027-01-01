@@ -201,10 +201,16 @@ function New-Qwen36AdmissionProtocolRecoveryFixture {
 
     $startTime='2026-01-01T00:00:00.0000000Z'
     if($OwnerPid -eq $PID){$startTime=[System.Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().ToString('o')}
+    $activeAcquiredAtUtc=[DateTime]::UtcNow.AddSeconds(-1).ToString('o')
+    if($Protocol -ceq 'LegacyPreparedPendingLease'){
+        # Legacy acquisition follows durable RequestPending; retain that chronology
+        # rather than borrowing the lease-first fixture's older timestamp.
+        $activeAcquiredAtUtc=[DateTime]::UtcNow.ToString('o')
+    }
     $state=[ordered]@{
         SchemaVersion=1;Status='Acquired';LeaseId=$leaseId;RequestId=$requestId;ConversationId=$conversationId
         PayloadSha256=$payloadSha;OwnerPid=$OwnerPid;OwnerThreadId=17
-        AcquiredAtUtc=([DateTime]::UtcNow.AddSeconds(-1).ToString('o'));UpdatedAtUtc=[DateTime]::UtcNow.ToString('o')
+        AcquiredAtUtc=$activeAcquiredAtUtc;UpdatedAtUtc=[DateTime]::UtcNow.ToString('o')
         DispatchId='';RequestBytesCommitted=0;Outcome='InProgress';ResponseSha256='';HttpStatus=0;Reason='';TerminalAtUtc=''
     }
     if($Protocol -ne 'LegacyPreparedPendingLease'){
@@ -1892,20 +1898,29 @@ try{
         $prepared=@($fixture.Conversation.Events|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $fixture.RequestId})[0]
         $pending=@($fixture.Conversation.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $fixture.RequestId -and [string]$_.Data.Status -ceq 'RequestPending'})[0]
         $eventFields=@($acquired.Data.PSObject.Properties|ForEach-Object{[string]$_.Name}|Sort-Object -CaseSensitive)
+        $preparedAt=([DateTime]::Parse([string]$prepared.AtUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)).ToUniversalTime()
+        $pendingAt=([DateTime]::Parse([string]$pending.AtUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)).ToUniversalTime()
+        $activeAcquiredAt=([DateTime]::Parse([string]$fixture.Active.AcquiredAtUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)).ToUniversalTime()
+        $acquiredEventAt=([DateTime]::Parse([string]$acquired.AtUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)).ToUniversalTime()
         if($protocolCase.Protocol -ceq 'LegacyPreparedPendingLease'){
             Assert-True (($eventFields -join '|') -ceq 'ConversationId|LeaseId|OwnerPid|PayloadSha256|RequestId' -and
                 [int]$prepared.Sequence -lt [int]$pending.Sequence -and
-                [DateTime]::Parse([string]$prepared.AtUtc) -lt [DateTime]::Parse([string]$pending.AtUtc) -and
-                [DateTime]::Parse([string]$pending.AtUtc) -lt [DateTime]::Parse([string]$acquired.AtUtc)) 'Legacy fixture has the exact five-field old event shape and strict Prepared < Pending < acquisition chronology.'
+                $preparedAt -lt $pendingAt -and
+                $pendingAt -lt $activeAcquiredAt -and
+                $activeAcquiredAt -le $acquiredEventAt) 'Legacy fixture has the exact five-field old event shape and complete Prepared < Pending < active acquisition <= acquisition-event chronology.'
         }elseif($protocolCase.Protocol -ceq 'LeaseFirstMarkerless'){
             Assert-True (($eventFields -join '|') -ceq 'ConversationId|LeaseId|OwnerPid|OwnerProcessStartTimeUtc|OwnerThreadId|PayloadSha256|RequestId' -and
                 $null -eq $fixture.Active.PSObject.Properties['AdmissionProtocol'] -and
-                [DateTime]::Parse([string]$acquired.AtUtc) -lt [DateTime]::Parse([string]$prepared.AtUtc) -and
-                [DateTime]::Parse([string]$prepared.AtUtc) -lt [DateTime]::Parse([string]$pending.AtUtc)) 'Markerless accepted v0.1.6 fixture has its complete current identity shape and lease-first chronology.'
+                $activeAcquiredAt -le $acquiredEventAt -and
+                $acquiredEventAt -lt $preparedAt -and
+                $preparedAt -lt $pendingAt) 'Markerless accepted v0.1.6 fixture has its complete current identity shape and Active acquisition <= acquisition event < Prepared < Pending chronology.'
         }else{
             Assert-True (($eventFields -join '|') -ceq 'AdmissionProtocol|ConversationId|LeaseId|OwnerPid|OwnerProcessStartTimeUtc|OwnerThreadId|PayloadSha256|RequestId' -and
                 [string]$fixture.Active.AdmissionProtocol -ceq 'Qwen36LeaseFirstV1' -and
-                [string]$acquired.Data.AdmissionProtocol -ceq 'Qwen36LeaseFirstV1') 'New lease-first fixture persists the discriminator in active.json and acquisition data.'
+                [string]$acquired.Data.AdmissionProtocol -ceq 'Qwen36LeaseFirstV1' -and
+                $activeAcquiredAt -le $acquiredEventAt -and
+                $acquiredEventAt -lt $preparedAt -and
+                $preparedAt -lt $pendingAt) 'New lease-first fixture persists the discriminator and complete Active acquisition <= acquisition event < Prepared < Pending chronology.'
         }
         $dispatchCountBefore=@($fixture.LeaseEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $fixture.RequestId}).Count
         $bytesCountBefore=@($fixture.LeaseEvents|Where-Object{$_.EventType -eq 'InteractiveRequestBytesCommitted' -and [string]$_.Data.RequestId -ceq $fixture.RequestId}).Count
