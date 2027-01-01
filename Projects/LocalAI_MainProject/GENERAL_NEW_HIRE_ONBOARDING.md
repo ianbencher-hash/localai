@@ -958,3 +958,13 @@ Issue #40 exact candidate `7bdb384ea371ece83f4688229064384b3ed9afa2` has complet
 A failed run is immutable evidence and requires new diagnosis/correction authorization; no rerun/retry. A successful run stops at artifact availability for PM artifact/receipt audit, then independent QC. No merge/release/target/runtime/RAG/campaign/benchmark authority transfers. Issue #45 remains queued and inactive; one Implementation owner only.
 
 No fixed calendar deadline is recorded for this CI gate. Future implementation orders must include the rolling ~40 aggregate team-working-hour outlook; this is a planning horizon, not a fixed due date.
+
+## 22. Current Option C gate — Issue #40 Session Journal diagnosis (2027-01-01)
+
+The current PM execution boundary is in `Projects/LocalAI_MainProject/PM_STATE.md`, section 28, and Issue #40 comment [#8285637765](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8285637765). This supersedes the section 21 one-run CI authorization: that exact one run was consumed and failed.
+
+Tag `rpg-shared-core-pm-ci-20270101-07` (object `ec98e892a3835d40783b86daec401143e1707489`) targets `7bdb384ea371ece83f4688229064384b3ed9afa2`. Its single push-triggered run #53165949643 (attempt 1) failed at the shared cross-mode Session Journal assertion on line 999 after PowerShell 5.1 parser/source/module/pipeline checks and the 225-assertion Qwen chat/persistence suite passed. Installer/package/artifact steps were skipped and zero artifacts exist.
+
+PM's initial source hypothesis is a stale test cardinality expectation: the Qwen campaign appears to accumulate one original confirmed proposal plus three unresolved-thread lifecycle commits before the journal assertion, but the actual run did not print the event list/count. Implementation must verify the complete event stream and producer-to-reader contract before proposing a correction. This is diagnosis only. No edits, tests, CI, retry/rerun, tag/branch change, package, artifact, QC, merge, release, target/runtime, campaign, RAG or benchmark action is authorized.
+
+Any corrective child requires a new bounded batch order, independent Engineering review of its exact SHA and a fresh PM preflight before any separately authorized CI attempt. Issue #45 remains queued and inactive. Retain one Implementation owner. No fixed calendar deadline is recorded; future implementation orders retain the rolling ~40 aggregate team-working-hour outlook.
