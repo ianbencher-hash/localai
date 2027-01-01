@@ -747,7 +747,7 @@ This guide is the durable project/onboarding context. For the live PM execution 
 
 Current issue-track snapshot:
 - **Issue #45:** candidate `5b6ce0e86ed4d48c29e554a76628de29e0568cff`, Engineering static PASS #8281347354, PM formal exact-head preflight PASS #8281456816. No CI/tag/package authorization; Windows PowerShell 5.1 parsing and tests remain unexecuted.
-- **Issue #40:** candidate `7f83d74660c5cf3e009fdbc4884d84e649da83b1`, workflow-only correction, Engineering static PASS #8281439417. PM exact-head preflight is pending.
+- **Issue #40:** candidate `7f83d74660c5cf3e009fdbc4884d84e649da83b1`, workflow-only correction, Engineering static PASS #8281439417. PM formal exact-head preflight PASS is recorded at #8281582627; no CI/tag/package authorization has been issued.
 - Keep Issue #40 and Issue #45 as separate governance tracks. No source approval, tag, test result or authorization transfers between them.
 
 For the full reconstruction, use the linked history map in `PM_STATE.md`. Particularly important: Issue #45 #8274687615 (original recovery invariant/scope), #8280689045 (failed run #53136094093 audit), #8280930554 (accepted diagnosis and test-only correction order), #8281347354 (Engineering PASS), #8281456816 (PM preflight); Issue #40 #8280790206 (source/test correction order), #8281089681 (workflow guard count mismatch and bounded correction), #8281367241 (workflow child), and #8281439417 (Engineering PASS).
