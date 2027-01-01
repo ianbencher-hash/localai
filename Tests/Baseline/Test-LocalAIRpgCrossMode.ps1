@@ -691,13 +691,13 @@ try{
     Assert-CrossMode (@($factReferences|Where-Object{$_ -ceq 'fact-one'}).Count -eq 1 -and @($factReferences|Where-Object{$_ -ceq 'fact-two'}).Count -eq 1) 'Projection source reader retains multiple IDs and tolerates explicit empty record source lists.'
     $oneReferenceProjection=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
     $oneReferenceProjection.Facts=@([pscustomobject]@{SourceEventIds=@('fact-single')})
-    $oneFactReferences=Get-LocalAIRpgReferencedSourceEventIds -Projection $oneReferenceProjection
+    $oneFactReferences=@(Get-LocalAIRpgReferencedSourceEventIds -Projection $oneReferenceProjection)
     Assert-CrossMode (@($oneFactReferences).Count -eq 1 -and $oneFactReferences[0] -ceq 'fact-single') 'Projection source reader preserves a one-item record SourceEventIds list.'
     $balanceReferenceProjection=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
     $balanceReferenceProjection.Credits.BalanceSourceEventIds=@()
     Assert-CrossMode (@(Get-LocalAIRpgReferencedSourceEventIds -Projection $balanceReferenceProjection).Count -eq 0) 'An empty Credits.BalanceSourceEventIds list contributes zero references.'
     $balanceReferenceProjection.Credits.BalanceSourceEventIds=@('balance-one')
-    $oneBalanceReferences=Get-LocalAIRpgReferencedSourceEventIds -Projection $balanceReferenceProjection
+    $oneBalanceReferences=@(Get-LocalAIRpgReferencedSourceEventIds -Projection $balanceReferenceProjection)
     Assert-CrossMode (@($oneBalanceReferences).Count -eq 1 -and $oneBalanceReferences[0] -ceq 'balance-one') 'One Credits.BalanceSourceEventIds item is retained.'
     $balanceReferenceProjection.Credits.BalanceSourceEventIds=@('balance-one','balance-two')
     $manyBalanceReferences=Get-LocalAIRpgReferencedSourceEventIds -Projection $balanceReferenceProjection
