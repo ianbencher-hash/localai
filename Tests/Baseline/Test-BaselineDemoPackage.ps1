@@ -25,6 +25,17 @@ function Get-TestSha256 {
     param([string]$Path)
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
 }
+function Get-TestGitBlobSha1 {
+    param([string]$Path)
+    $bytes=[System.IO.File]::ReadAllBytes($Path)
+    $header=[System.Text.Encoding]::ASCII.GetBytes(('blob '+[string]$bytes.Length+[char]0))
+    $combined=New-Object byte[] ($header.Length+$bytes.Length)
+    [Array]::Copy($header,0,$combined,0,$header.Length)
+    [Array]::Copy($bytes,0,$combined,$header.Length,$bytes.Length)
+    $sha=[System.Security.Cryptography.SHA1]::Create()
+    try{return ([BitConverter]::ToString($sha.ComputeHash($combined))).Replace('-','').ToLowerInvariant()}
+    finally{$sha.Dispose()}
+}
 function Get-TestPayloadPath {
     param([string]$Root,[string]$RelativePath)
     Join-Path $Root ($RelativePath -replace '/', [System.IO.Path]::DirectorySeparatorChar)
@@ -286,22 +297,23 @@ try {
     $manifestPath = Join-Path $packageDirectory 'manifest.json'
     $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True ([string]$manifest.PackageId -ceq 'LOCALAI_BASELINE_QWEN_RPG_DEMO') 'Manifest package identity is exact.'
-    Assert-True ([string]$manifest.PackageVersion -ceq '0.1.3') 'Manifest records the explicit demo package version.'
+    Assert-True ([string]$manifest.PackageVersion -ceq '0.1.4') 'Manifest records the explicit demo package version.'
     $supportFiles = @($manifest.SupportFiles)
     Assert-True ($supportFiles.Count -eq 1 -and [string]$supportFiles[0].Path -ceq 'BaselineDemoFilesystem.ps1') 'Manifest identifies exactly one shared filesystem support file.'
     Assert-True ([Int64](Get-Item -LiteralPath $guardPath).Length -eq [Int64]$supportFiles[0].Bytes) 'Shared filesystem guard byte count matches its manifest.'
     Assert-True ((Get-TestSha256 -Path $guardPath) -ceq ([string]$supportFiles[0].Sha256).ToLowerInvariant()) 'Shared filesystem guard SHA-256 matches its manifest.'
 
-    Assert-True ([int]$manifest.SchemaVersion -eq 1) 'Manifest schema version is supported.'
+    Assert-True ([int]$manifest.SchemaVersion -eq 2) 'Manifest schema version is supported.'
     Assert-True ([string]$manifest.SourceCommit -match '^[0-9a-f]{40}$') 'Manifest records a full source commit.'
     if(-not [string]::IsNullOrWhiteSpace([string]$env:SOURCE_COMMIT_SHA)){
         Assert-True ([string]$manifest.SourceCommit -ceq ([string]$env:SOURCE_COMMIT_SHA).ToLowerInvariant()) 'Manifest source commit equals the exact checked-out candidate head.'
     }
-    Assert-True ([string]$manifest.SourceBranch -ceq 'rpg-demo-shared-core-dual-mode-2026-12-31') 'Manifest records the shared RPG core and dual-mode implementation branch.'
+    Assert-True ([string]$manifest.SourceBranch -ceq 'qwen-module-integrated-compat-2027-01-01') 'Manifest records the shared RPG core and dual-mode implementation branch.'
     $entries = @($manifest.PayloadFiles)
     $expectedPaths = @(
         'Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1',
         'Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1',
+        'Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1',
         'Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1',
         'Launcher/Modules/Qwen35Inference/Qwen36BaselineCampaignStore.ps1',
         'Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1',
@@ -313,9 +325,9 @@ try {
         'Launcher/Modules/PipelineRunner/run.ps1',
         'Config/Pipelines/Rpg_TwoRoleLegacy_v1.json'
     )
-    Assert-True ($entries.Count -eq 12) 'Package manifest contains exactly twelve payload entries.'
+    Assert-True ($entries.Count -eq 13) 'Package manifest contains exactly thirteen payload entries.'
     $manifestPaths = @($entries | ForEach-Object { [string]$_.Path })
-    Assert-True (@($manifestPaths | Select-Object -Unique).Count -eq 12) 'Package manifest paths are unique.'
+    Assert-True (@($manifestPaths | Select-Object -Unique).Count -eq 13) 'Package manifest contains thirteen unique paths.'
     foreach ($expected in $expectedPaths) {
         Assert-True ($manifestPaths -ccontains $expected) ('Package manifest includes allowlisted path: ' + $expected)
     }
@@ -325,6 +337,11 @@ try {
         $info = Get-Item -LiteralPath $payload
         Assert-True ([Int64]$info.Length -eq [Int64]$entry.Bytes) ('Package payload byte count matches: ' + $entry.Path)
         Assert-True ((Get-TestSha256 -Path $payload) -ceq ([string]$entry.Sha256).ToLowerInvariant()) ('Package payload SHA-256 matches: ' + $entry.Path)
+        Assert-True ([string]$entry.GitBlobSha -match '^[0-9a-fA-F]{40}$') ('Payload metadata includes a valid Git blob ID: ' + $entry.Path)
+        Assert-True ((Get-TestGitBlobSha1 -Path $payload) -ceq ([string]$entry.GitBlobSha).ToLowerInvariant()) ('Payload Git blob matches manifest: ' + $entry.Path)
+        $sourceBlob=(git -C $repoRoot rev-parse ([string]$manifest.SourceCommit+':LocalAI/'+[string]$entry.Path)).Trim().ToLowerInvariant()
+        $sourceBlobExitCode=$LASTEXITCODE
+        Assert-True ($sourceBlobExitCode -eq 0 -and $sourceBlob -ceq ([string]$entry.GitBlobSha).ToLowerInvariant()) ('Payload blob matches exact source commit: ' + $entry.Path)
     }
     $zipHash = Get-TestSha256 -Path $zipPath
     $receipt = Get-Content -LiteralPath $receiptPath -Raw -Encoding UTF8
@@ -336,6 +353,42 @@ try {
     $module = Get-Content -LiteralPath (Get-TestPayloadPath -Root (Join-Path $packageDirectory 'payload') -RelativePath 'Launcher/Modules/Qwen35Inference/module.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $requiredPaths = @($module.RequiredPaths)
     Assert-True ($requiredPaths.Count -gt 0) 'Qwen module declares prerequisite paths for installation preflight.'
+
+    # Hash-consistent bytes are still rejected when the Git blob differs from the
+    # exact source-commit component. This prevents mixed-version compatibility sets.
+    $mixedPackage=Join-Path $tempRoot 'MixedComponentPackage'
+    $workspaceMixed=Join-Path $tempRoot 'WorkspaceMixedComponent'
+    Copy-Item -LiteralPath $packageDirectory -Destination $mixedPackage -Recurse
+    $mixedManifestPath=Join-Path $mixedPackage 'manifest.json'
+    $mixedManifest=Get-Content -LiteralPath $mixedManifestPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $mixedEntry=@($mixedManifest.PayloadFiles|Where-Object{[string]$_.Path -ceq 'Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1'})[0]
+    if($null -eq $mixedEntry){throw 'Mixed-component fixture cannot find the InteractiveLease manifest entry.'}
+    $mixedPath=Get-TestPayloadPath -Root (Join-Path $mixedPackage 'payload') -RelativePath ([string]$mixedEntry.Path)
+    [System.IO.File]::AppendAllText($mixedPath,[Environment]::NewLine+'MIXED_VERSION_COMPONENT',(New-Object System.Text.UTF8Encoding($false)))
+    $mixedInfo=Get-Item -LiteralPath $mixedPath
+    $mixedEntry.Bytes=[Int64]$mixedInfo.Length
+    $mixedEntry.Sha256=Get-TestSha256 -Path $mixedPath
+    [System.IO.File]::WriteAllText($mixedManifestPath,(ConvertTo-Json -InputObject $mixedManifest -Depth 40),(New-Object System.Text.UTF8Encoding($false)))
+    New-TestWorkspace -Root $workspaceMixed -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $mixedBefore=Get-WorkspacePayloadHashes -Workspace $workspaceMixed -Entries $entries
+    Assert-Throws { Invoke-TestInstall -Workspace $workspaceMixed -Package $mixedPackage } 'Installer rejects internally hash-consistent mixed bytes whose source Git blob differs.'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceMixed -Entries $entries -Expected $mixedBefore -Context 'Mixed component rejection leaves targets unchanged'
+
+    # A pre-existing target cannot make a compatibility package complete if its
+    # own InteractiveLease payload and manifest entry are missing.
+    $missingPackage=Join-Path $tempRoot 'MissingCompatibilityComponentPackage'
+    $workspaceMissing=Join-Path $tempRoot 'WorkspaceMissingCompatibilityComponent'
+    Copy-Item -LiteralPath $packageDirectory -Destination $missingPackage -Recurse
+    $missingManifestPath=Join-Path $missingPackage 'manifest.json'
+    $missingManifest=Get-Content -LiteralPath $missingManifestPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $missingManifest.PayloadFiles=@($missingManifest.PayloadFiles|Where-Object{[string]$_.Path -cne 'Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1'})
+    [System.IO.File]::WriteAllText($missingManifestPath,(ConvertTo-Json -InputObject $missingManifest -Depth 40),(New-Object System.Text.UTF8Encoding($false)))
+    Remove-Item -LiteralPath (Get-TestPayloadPath -Root (Join-Path $missingPackage 'payload') -RelativePath 'Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1') -Force
+    New-TestWorkspace -Root $workspaceMissing -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $missingBefore=Get-WorkspacePayloadHashes -Workspace $workspaceMissing -Entries $entries
+    Assert-Throws { Invoke-TestInstall -Workspace $workspaceMissing -Package $missingPackage } 'Pre-existing target component cannot satisfy an incomplete compatibility package.'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceMissing -Entries $entries -Expected $missingBefore -Context 'Incomplete package rejection leaves targets unchanged'
+
 
     # Exercise the production Windows PowerShell 5.1 -File boundary with PackageRoot omitted.
     # A full install and official rollback proves the default resolves to the package directory.
@@ -379,7 +432,7 @@ try {
     Assert-True (Test-Path -LiteralPath $restoreTxPath -PathType Leaf) 'Install transaction is durably recorded.'
     $restoreTx = Get-Content -LiteralPath $restoreTxPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True ([string]$restoreTx.Status -ceq 'Installed') 'Install transaction records Installed status.'
-    Assert-True (@($restoreTx.Files).Count -eq 12) 'Install transaction records all twelve payload files.'
+    Assert-True (@($restoreTx.Files).Count -eq 13) 'Install transaction records all thirteen payload files.'
     foreach ($record in @($restoreTx.Files)) {
         $backup = Get-TestPayloadPath -Root (Join-Path $restoreTxDirectory 'original') -RelativePath ([string]$record.BackupRelativePath)
         Assert-True (Test-Path -LiteralPath $backup -PathType Leaf) ('Original backup exists: ' + $record.RelativePath)

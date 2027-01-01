@@ -67,10 +67,10 @@ if(-not [System.IO.Directory]::Exists($package)){throw ('Package root does not e
 $manifestPath=Get-BaselineDemoContainedPath -Root $package -RelativePath 'manifest.json' -Label 'Package manifest'
 if(-not [System.IO.File]::Exists($manifestPath)){throw 'Package manifest.json is missing.'}
 $manifest=Read-BaselineDemoJsonSafe -Path $manifestPath
-if([int]$manifest.SchemaVersion -ne 1 -or
+if([int]$manifest.SchemaVersion -ne 2 -or
    [string]$manifest.PackageId -cne $script:BaselineDemoPackageId -or
    [string]$manifest.PackageVersion -cne $script:BaselineDemoPackageVersion -or
-   [string]$manifest.SourceBranch -cne 'rpg-demo-shared-core-dual-mode-2026-12-31' -or
+   [string]$manifest.SourceBranch -cne 'qwen-module-integrated-compat-2027-01-01' -or
    [string]$manifest.SourceCommit -notmatch '^[0-9a-fA-F]{40}$' -or
    [string]$manifest.AcceptedQwenSourceCommit -cne '0e7a6c3e71adb3b00257f99ff5cf581f9f872cde'){
     throw 'Baseline demo package identity, version, source or schema mismatch.'
@@ -87,20 +87,21 @@ if([Int64]$helperInfo.Length -ne [Int64]$helperRecord[0].Bytes -or
 $expectedPaths=@($script:BaselineDemoPayloadPaths)
 $entries=@($manifest.PayloadFiles)
 $manifestPaths=@($entries|ForEach-Object{[string]$_.Path})
-if($entries.Count -ne 12 -or @($manifestPaths|Select-Object -Unique).Count -ne 12){throw 'Baseline demo package must contain exactly twelve unique allowlisted payload files.'}
+if($entries.Count -ne 13 -or @($manifestPaths|Select-Object -Unique).Count -ne 13){throw 'Baseline demo package must contain exactly thirteen unique compatibility payload files.'}
 foreach($expected in $expectedPaths){if($manifestPaths -cnotcontains $expected){throw ('Baseline package omitted an allowlisted file: '+$expected)}}
 $entryByPath=@{}
 foreach($entry in $entries){
     $relative=[string]$entry.Path
     if($relative -cnotin $expectedPaths){throw ('Package contains an unapproved payload path: '+$relative)}
-    if([string]$entry.Sha256 -notmatch '^[0-9a-fA-F]{64}$' -or [Int64]$entry.Bytes -lt 0){throw ('Payload metadata is malformed: '+$relative)}
+    if([string]$entry.Sha256 -notmatch '^[0-9a-fA-F]{64}$' -or [string]$entry.GitBlobSha -notmatch '^[0-9a-fA-F]{40}$' -or [Int64]$entry.Bytes -lt 0){throw ('Payload metadata is malformed: '+$relative)}
     $entryByPath[$relative]=$entry
     $payloadPath=Get-BaselineDemoContainedPath -Root (Join-Path $package 'payload') -RelativePath $relative -Label 'Package payload'
     if(-not [System.IO.File]::Exists($payloadPath)){throw ('Package payload is missing: '+$relative)}
     $payloadInfo=Get-Item -LiteralPath $payloadPath -Force
     if(($payloadInfo.Attributes -band [System.IO.FileAttributes]::Directory) -ne 0 -or
        [Int64]$payloadInfo.Length -ne [Int64]$entry.Bytes -or
-       (Get-BaselineDemoHash -Path $payloadPath) -cne ([string]$entry.Sha256).ToLowerInvariant()){
+       (Get-BaselineDemoHash -Path $payloadPath) -cne ([string]$entry.Sha256).ToLowerInvariant() -or
+       (Get-BaselineDemoGitBlobSha1 -Path $payloadPath) -cne ([string]$entry.GitBlobSha).ToLowerInvariant()){
         throw ('Package payload integrity mismatch: '+$relative)
     }
 }
@@ -111,7 +112,11 @@ foreach($required in @($module.RequiredPaths)){
     Assert-BaselineDemoRelativePath -RelativePath $relative -Label 'Module prerequisite'
     $targetRequired=Get-BaselineDemoContainedPath -Root $workspace -RelativePath $relative -Label 'Module prerequisite' -AllowMissingTail
     $packagedRequired=Get-BaselineDemoContainedPath -Root (Join-Path $package 'payload') -RelativePath $relative -Label 'Packaged module prerequisite' -AllowMissingTail
-    if(-not [System.IO.File]::Exists($targetRequired) -and -not [System.IO.File]::Exists($packagedRequired)){
+    if($script:BaselineDemoPayloadPaths -ccontains $relative){
+        if(-not [System.IO.File]::Exists($packagedRequired)){
+            throw ('Required Qwen/shared-core compatibility component is missing from the package itself: '+$required)
+        }
+    }elseif(-not [System.IO.File]::Exists($targetRequired) -and -not [System.IO.File]::Exists($packagedRequired)){
         throw ('Qwen module prerequisite is missing from both target and package: '+$required)
     }
 }
@@ -228,7 +233,7 @@ try{
     $transaction.InstalledAtUtc=[DateTime]::UtcNow.ToString('o')
     Write-BaselineDemoJsonAtomic -Path $transactionPath -Value $transaction
     Remove-BaselineDemoDirectoryTreeSafe -Path $stageRoot
-    Write-Host ('Baseline Qwen RPG demo installed. Package v0.1.3. InstallId: '+$installId) -ForegroundColor Green
+    Write-Host ('Baseline Qwen RPG demo installed. Package v0.1.4. InstallId: '+$installId) -ForegroundColor Green
     Write-Host ('Transaction: '+$transactionDirectory) -ForegroundColor DarkGray
     Write-Output $installId
 }catch{

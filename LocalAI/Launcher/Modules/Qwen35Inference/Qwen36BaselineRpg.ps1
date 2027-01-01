@@ -161,6 +161,14 @@ function Invoke-Qwen36RpgTurn {
     }) -OperationId ('rpg-context-packet-'+$turnId) -BasePath $BasePath)
     $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
     $turnRequest=New-LocalAIRpgTurnRequest -Campaign $campaign -CurrentTurnEvent $playerEvent -ContextPacket $packet -ActorId 'Dalen'
+    $requestId=[Guid]::NewGuid().ToString('N')
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRequestLinked' -Data ([ordered]@{
+        RequestId=$requestId
+        ConversationId=[string]$campaign.Metadata.ConversationId
+        TurnId=$turnId
+        PlayerTurnEventId=[string]$playerEvent.EventId
+        ContextPacketSha256=[string]$packet.PacketSha256
+    }) -OperationId ('campaign-turn-request-link-'+$requestId) -BasePath $BasePath)
     try{
         $sendArgs=@{
             ConversationId=[string]$campaign.Metadata.ConversationId
@@ -169,6 +177,7 @@ function Invoke-Qwen36RpgTurn {
             ApiBaseUri=$ApiBaseUri
             ApiModelId=$ApiModelId
             BasePath=$BasePath
+            RequestIdOverride=$requestId
             UseContextOverride=$true
             SystemPromptOverride=[string]$packet.SystemPrompt
             HistoryOverride=@($packet.History)
@@ -182,10 +191,108 @@ function Invoke-Qwen36RpgTurn {
     }catch{
         $failure=$_.Exception.Message
         $conversation=Get-Qwen36Conversation -ConversationId ([string]$campaign.Metadata.ConversationId) -BasePath $BasePath
-        if([string]$conversation.Metadata.Status -eq 'OutcomeUnknown'){
-            [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$conversation.Metadata.LastRequestId;Reason=$failure;NoReplay=$true}) -OperationId ('rpg-turn-unknown-'+$turnId) -BasePath $BasePath)
+        $prepared=@($conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        $unknownConversationEvents=@($conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        $requestRejected=@($conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        $preflightFailed=@($conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestPreflightFailed' -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        $knownTerminal=@($conversation.Events|Where-Object{
+            $_.EventType -in @('RequestResponseReceived','RequestTerminalFailure') -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        $leasePaths=Get-Qwen36LeasePaths -BasePath $BasePath
+        $leaseRequestEvents=@()
+        if(Test-Path -LiteralPath $leasePaths.EventsPath -PathType Leaf){
+            $leaseRequestEvents=@(Read-Qwen36EventLog -Path $leasePaths.EventsPath|Where-Object{
+                [string]$_.Data.RequestId -ceq $requestId
+            })
+        }
+        $acquired=@($leaseRequestEvents|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired'})
+        $dispatch=@($leaseRequestEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted'})
+        $bytes=@($leaseRequestEvents|Where-Object{$_.EventType -eq 'InteractiveRequestBytesCommitted'})
+        $isExactUnknown=(
+            [string]$conversation.Metadata.Status -ceq 'OutcomeUnknown' -and
+            [string]$conversation.Metadata.LastRequestId -ceq $requestId -and
+            $prepared.Count -eq 1 -and $unknownConversationEvents.Count -eq 1 -and
+            $knownTerminal.Count -eq 0 -and $requestRejected.Count -eq 0 -and $preflightFailed.Count -eq 0
+        )
+        if($isExactUnknown){
+            $statusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $requestId
+            $unknownStatus=@($statusHistory.Events|Where-Object{[string]$_.Data.Status -ceq 'OutcomeUnknown'})
+            if($statusHistory.RequestPendingEvents.Count -ne 1 -or $unknownStatus.Count -ne 1 -or
+               [int]$statusHistory.RequestPendingEvents[0].Sequence -ge [int]$unknownStatus[0].Sequence){
+                throw ('RPG request '+$requestId+' has OutcomeUnknown metadata without the exact Pending -> OutcomeUnknown status history. Original failure: '+$failure)
+            }
+            if($dispatch.Count -ne 1 -or $bytes.Count -gt 1 -or $acquired.Count -ne 1){
+                throw ('RPG request '+$requestId+' has an unknown conversation outcome without one exact acquisition/dispatch identity. Original failure: '+$failure)
+            }
+            $identity=Get-Qwen36UnknownOutcomeIdentityEvidence -RequestId $requestId -ConversationId ([string]$campaign.Metadata.ConversationId) -BasePath $BasePath
+            $leaseIdentity=New-Qwen36RpgCampaignLeaseIdentityRecord -Lease $identity.Lease -RequestId $requestId -ConversationId ([string]$campaign.Metadata.ConversationId) -LeaseEvents $identity.LeaseEvents
+            $linkedCampaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+            $requestLinks=@($linkedCampaign.Events|Where-Object{
+                $_.EventType -eq 'CampaignTurnRequestLinked' -and [string]$_.Data.RequestId -ceq $requestId
+            })
+            if($requestLinks.Count -ne 1 -or
+               [string]$requestLinks[0].Data.ConversationId -cne [string]$campaign.Metadata.ConversationId -or
+               [string]$requestLinks[0].Data.TurnId -cne $turnId -or
+               [string]$requestLinks[0].Data.PlayerTurnEventId -cne [string]$playerEvent.EventId -or
+               [string]$requestLinks[0].Data.ContextPacketSha256 -cne [string]$packet.PacketSha256){
+                throw ('RPG request '+$requestId+' no longer has one exact campaign turn link. Original failure: '+$failure)
+            }
+            $existingUnknown=@($linkedCampaign.Events|Where-Object{
+                $_.EventType -eq 'CampaignTurnOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $requestId
+            })
+            if($existingUnknown.Count -gt 1){throw 'Duplicate campaign unknown-outcome events exist for the exact RequestId.'}
+            if($existingUnknown.Count -eq 1){
+                $existingNoReplay=$existingUnknown[0].Data.PSObject.Properties['NoReplay']
+                if([string]$existingUnknown[0].Data.TurnId -cne $turnId -or
+                   [string]$existingUnknown[0].Data.PlayerTurnEventId -cne [string]$playerEvent.EventId -or
+                   -not (Test-Qwen36RpgCampaignLeaseIdentityMatches -Actual $existingUnknown[0].Data.LeaseIdentity -Expected $leaseIdentity) -or
+                   $null -eq $existingNoReplay -or $existingNoReplay.Value -isnot [bool] -or -not [bool]$existingNoReplay.Value){
+                    throw 'Existing campaign unknown-outcome event conflicts with the exact request/turn/lease identity.'
+                }
+            }else{
+                [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{
+                    TurnId=$turnId
+                    PlayerTurnEventId=[string]$playerEvent.EventId
+                    RequestId=$requestId
+                    ConversationId=[string]$campaign.Metadata.ConversationId
+                    LeaseIdentity=$leaseIdentity
+                    Reason=$failure
+                    NoReplay=$true
+                    SynchronousUnknownOutcome=$true
+                }) -OperationId ('rpg-turn-unknown-'+$turnId) -BasePath $BasePath)
+            }
         }else{
-            [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;Reason=$failure;NoAutomaticRetry=$true}) -OperationId ('rpg-turn-rejected-'+$turnId) -BasePath $BasePath)
+            $dispatchProven=($dispatch.Count -eq 1 -and $acquired.Count -eq 1)
+            $preDispatchProven=(
+                $dispatch.Count -eq 0 -and $bytes.Count -eq 0 -and
+                (($requestRejected.Count -eq 1 -and $preflightFailed.Count -eq 0) -or
+                 ($preflightFailed.Count -eq 1 -and $requestRejected.Count -eq 0) -or
+                 ($prepared.Count -eq 0 -and $acquired.Count -eq 0 -and $knownTerminal.Count -eq 0))
+            )
+            $knownTerminalProven=($knownTerminal.Count -eq 1 -and $unknownConversationEvents.Count -eq 0)
+            if(-not $preDispatchProven -and -not $knownTerminalProven){
+                throw ('RPG request '+$requestId+' has no classifiable durable terminal or pre-dispatch evidence. The campaign request link is preserved and no campaign outcome was guessed. Original failure: '+$failure)
+            }
+            [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{
+                TurnId=$turnId
+                PlayerTurnEventId=[string]$playerEvent.EventId
+                RequestId=$requestId
+                ConversationId=[string]$campaign.Metadata.ConversationId
+                Reason=$failure
+                NoAutomaticRetry=$true
+                GenerationDispatched=[bool]$dispatchProven
+                DispatchEvidenceCount=$dispatch.Count
+                PreDispatchRejected=([bool]$preDispatchProven)
+                TerminalEventType=if($knownTerminalProven){[string]$knownTerminal[0].EventType}else{''}
+            }) -OperationId ('rpg-turn-rejected-'+$turnId) -BasePath $BasePath)
         }
         throw
     }
@@ -294,12 +401,14 @@ function Get-Qwen36RpgConsoleInputKind {
     if([string]::IsNullOrWhiteSpace($InputText)){return 'Empty'}
     return 'Action'
 }
+
 function Get-Qwen36RpgCompletionUsageLabel {
     param([AllowNull()]$OutputTokens)
     $value=[string]$OutputTokens
     if($value -notmatch '^\d+$'){return 'actual completion tokens not reported'}
     return ('actual completion tokens '+$value)
 }
+
 function Show-Qwen36RpgCampaignState {
     param([Parameter(Mandatory=$true)]$Campaign)
     $p=$Campaign.Projection
@@ -320,106 +429,602 @@ function Show-Qwen36RpgCampaignState {
     Write-Host ('Unresolved threads: '+(@($p.UnresolvedThreads|Where-Object{$_.Status -eq 'Open'}).Count))
     Write-Host ('Pending state proposals: '+(@($p.PendingProposals|Where-Object{$_.Status -eq 'PendingConfirmation'}).Count))
 }
+
 function Assert-Qwen36RpgUnknownOutcomeRequestIdentity {
-    param([Parameter(Mandatory=$true)]$Campaign,[Parameter(Mandatory=$true)]$Conversation)
-    if([string]$Campaign.Projection.Status -cne 'OutcomeUnknown'){throw 'The RPG campaign is no longer awaiting an unknown-outcome acknowledgement.'}
-    $unknownEvents=@($Campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnOutcomeUnknown'})
-    if($unknownEvents.Count -lt 1){throw 'Campaign is marked OutcomeUnknown but has no matching unknown-outcome event.'}
-    $requestId=[string]$unknownEvents[$unknownEvents.Count-1].Data.RequestId
-    if([string]::IsNullOrWhiteSpace($requestId)){throw 'Latest campaign unknown-outcome event has no exact RequestId.'}
-    $conversationRequestId=[string]$Conversation.Metadata.LastRequestId
-    if($conversationRequestId -cne $requestId){throw ('Campaign RequestId does not match conversation LastRequestId. Campaign='+$requestId+'; conversation='+$conversationRequestId+'.')}
+    param([Parameter(Mandatory=$true)]$Campaign,[Parameter(Mandatory=$true)]$Conversation,[string]$BasePath='')
+    if([string]$Campaign.Projection.Status -cne 'OutcomeUnknown'){
+        throw 'The RPG campaign is no longer awaiting an unknown-outcome acknowledgement.'
+    }
+    $requestId=[string]$Conversation.Metadata.LastRequestId
+    if($requestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Conversation has no valid exact RequestId for campaign acknowledgement.'}
+    if([string]$Conversation.Metadata.ConversationId -cne [string]$Campaign.Metadata.ConversationId){
+        throw 'Campaign and conversation canonical ConversationIds differ.'
+    }
+    $unknownEvents=@($Campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $requestId
+    })
+    if($unknownEvents.Count -ne 1){throw 'Campaign must contain exactly one unknown-outcome event for the current exact RequestId.'}
+    $unknown=$unknownEvents[0].Data
+    if([string]$unknown.ConversationId -cne [string]$Campaign.Metadata.ConversationId){
+        throw 'Campaign unknown-outcome event does not identify the campaign ConversationId.'
+    }
+    $noReplay=$unknown.PSObject.Properties['NoReplay']
+    if($null -eq $noReplay -or $noReplay.Value -isnot [bool] -or -not [bool]$noReplay.Value){
+        throw 'Campaign unknown-outcome event must carry an actual Boolean NoReplay=true.'
+    }
+    $identityEvidence=Get-Qwen36UnknownOutcomeIdentityEvidence -RequestId $requestId -ConversationId ([string]$Campaign.Metadata.ConversationId) -BasePath $BasePath
+    if($null -eq $identityEvidence -or $null -eq $identityEvidence.Lease -or $null -eq $identityEvidence.LeaseEvents){
+        throw 'The exact archived lease and journal evidence is unavailable for campaign acknowledgement.'
+    }
+    $archivedIdentity=New-Qwen36RpgCampaignLeaseIdentityRecord -Lease $identityEvidence.Lease -RequestId $requestId -ConversationId ([string]$Campaign.Metadata.ConversationId) -LeaseEvents $identityEvidence.LeaseEvents
+    if(-not (Test-Qwen36RpgCampaignLeaseIdentityMatches -Actual $unknown.LeaseIdentity -Expected $archivedIdentity)){
+        throw 'Campaign unknown-outcome event does not match the exact archived eight-field lease identity.'
+    }
+    $links=@($Campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnRequestLinked' -and [string]$_.Data.RequestId -ceq $requestId -and
+        [string]$_.Data.ConversationId -ceq [string]$Campaign.Metadata.ConversationId
+    })
+    if($links.Count -ne 1){throw 'Campaign unknown outcome requires exactly one request link for the exact RequestId/ConversationId.'}
+    $link=$links[0].Data
+    $turnId=[string]$link.TurnId
+    $playerTurnEventId=[string]$link.PlayerTurnEventId
+    if([string]::IsNullOrWhiteSpace($turnId) -or [string]::IsNullOrWhiteSpace($playerTurnEventId) -or
+       [string]$link.ContextPacketSha256 -notmatch '^[0-9a-fA-F]{64}$'){
+        throw 'Campaign unknown-outcome request link lacks exact TurnId, PlayerTurnEventId or context digest.'
+    }
+    $playerEvents=@($Campaign.Events|Where-Object{
+        [string]$_.EventId -ceq $playerTurnEventId -and $_.EventType -eq 'PlayerTurnPrepared' -and [string]$_.Data.TurnId -ceq $turnId
+    })
+    if($playerEvents.Count -ne 1){throw 'Campaign unknown-outcome request link does not resolve to exactly one prepared player turn.'}
     $conversationStatus=[string]$Conversation.Metadata.Status
     if($conversationStatus -ceq 'OutcomeUnknown'){return $requestId}
     if($conversationStatus -ceq 'Active'){
-        $acknowledged=@($Conversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId})
-        if($acknowledged.Count -gt 0){return $requestId}
+        $acknowledged=@($Conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        if($acknowledged.Count -eq 1){
+            $noRetry=$acknowledged[0].Data.PSObject.Properties['NoRetry']
+            if($null -ne $noRetry -and $noRetry.Value -is [bool] -and [bool]$noRetry.Value){return $requestId}
+        }
     }
     throw ('Conversation status '+$conversationStatus+' is not a matching unresolved or acknowledged request state.')
+}
+
+function New-Qwen36RpgCampaignLeaseIdentityRecord {
+    param(
+        [Parameter(Mandatory=$true)]$Lease,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [Parameter(Mandatory=$true)][string]$ConversationId,
+        [object[]]$LeaseEvents=$null
+    )
+    if($null -eq $Lease){throw 'RPG unknown outcome has no exact lease identity object.'}
+    $required=@('RequestId','ConversationId','LeaseId','DispatchId','OwnerPid','OwnerThreadId','OwnerProcessStartTimeUtc','PayloadSha256')
+    foreach($field in $required){
+        if($null -eq $Lease.PSObject.Properties[$field]){
+            throw ('RPG campaign lease identity is missing required field '+$field+'.')
+        }
+    }
+    $statusProperty=$Lease.PSObject.Properties['Status']
+    if($null -ne $statusProperty -and [string]$statusProperty.Value -cnotin @('OutcomeUnknown','OutcomeUnknownAcknowledgementPending')){
+        throw 'RPG campaign lease identity does not represent an exact unknown-outcome lease.'
+    }
+    $leaseRequestId=[string]$Lease.RequestId
+    $leaseConversationId=[string]$Lease.ConversationId
+    $leaseId=[string]$Lease.LeaseId
+    $dispatchId=[string]$Lease.DispatchId
+    $payloadSha256=[string]$Lease.PayloadSha256
+    $ownerProcessStartTimeUtc=[string]$Lease.OwnerProcessStartTimeUtc
+    $ownerPid=0
+    $ownerThreadId=0
+    try{
+        $ownerPid=[int]$Lease.OwnerPid
+        $ownerThreadId=[int]$Lease.OwnerThreadId
+    }catch{
+        throw 'RPG campaign lease owner PID/thread identity is malformed.'
+    }
+    if($leaseRequestId -cne $RequestId -or $leaseConversationId -cne $ConversationId){
+        throw 'RPG campaign lease identity does not match the exact RequestId/ConversationId.'
+    }
+    if($leaseRequestId -notmatch '^[0-9a-fA-F]{32}$' -or
+       $leaseConversationId -notmatch '^[0-9a-fA-F]{32}$' -or
+       $leaseId -notmatch '^[0-9a-fA-F]{32}$' -or
+       $dispatchId -notmatch '^[0-9a-fA-F]{32}$' -or
+       $payloadSha256 -notmatch '^[0-9a-fA-F]{64}$'){
+        throw 'RPG campaign lease identity contains a malformed GUID or payload SHA256.'
+    }
+    if($ownerPid -le 0 -or $ownerThreadId -le 0){
+        throw 'RPG campaign lease owner PID/thread identity must be positive.'
+    }
+    if([string]::IsNullOrWhiteSpace($ownerProcessStartTimeUtc)){
+        throw 'RPG campaign lease identity is missing its owner process-start timestamp.'
+    }
+    try{
+        [void][DateTime]::Parse($ownerProcessStartTimeUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)
+    }catch{
+        throw 'RPG campaign lease owner process-start timestamp is invalid.'
+    }
+    if($null -ne $LeaseEvents){
+        $requestEvents=@($LeaseEvents|Where-Object{
+            $rid=''
+            if($null -ne $_.Data -and $null -ne $_.Data.PSObject.Properties['RequestId']){$rid=[string]$_.Data.RequestId}
+            $rid -ceq $RequestId
+        })
+        $acquired=@($requestEvents|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired'})
+        $dispatched=@($requestEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted'})
+        if($acquired.Count -ne 1 -or $dispatched.Count -ne 1){
+            throw 'RPG campaign identity requires exactly one request-scoped lease acquisition and dispatch journal record.'
+        }
+        $acquiredData=$acquired[0].Data
+        foreach($field in @('RequestId','ConversationId','LeaseId','OwnerPid','OwnerThreadId','OwnerProcessStartTimeUtc','PayloadSha256')){
+            $property=$acquiredData.PSObject.Properties[$field]
+            if($null -eq $property -or [string]$property.Value -cne [string]$Lease.$field){
+                throw ('RPG archived lease identity contradicts the durable InteractiveLeaseAcquired field '+$field+'.')
+            }
+        }
+        $dispatchData=$dispatched[0].Data
+        foreach($field in @('RequestId','ConversationId','DispatchId','PayloadSha256')){
+            $property=$dispatchData.PSObject.Properties[$field]
+            if($null -eq $property -or [string]$property.Value -cne [string]$Lease.$field){
+                throw ('RPG archived lease identity contradicts the durable InteractiveDispatchStarted field '+$field+'.')
+            }
+        }
+        if([string]$dispatchData.Route -cne '/v1/chat/completions' -or
+           [int]$dispatched[0].Sequence -le [int]$acquired[0].Sequence){
+            throw 'RPG archived dispatch identity is not the exact ordered chat-completion dispatch after acquisition.'
+        }
+    }
+    return [pscustomobject][ordered]@{
+        RequestId=$leaseRequestId
+        ConversationId=$leaseConversationId
+        LeaseId=$leaseId
+        DispatchId=$dispatchId
+        OwnerPid=$ownerPid
+        OwnerThreadId=$ownerThreadId
+        OwnerProcessStartTimeUtc=$ownerProcessStartTimeUtc
+        PayloadSha256=$payloadSha256
+    }
+}
+
+function Test-Qwen36RpgCampaignLeaseIdentityMatches {
+    param([Parameter(Mandatory=$true)]$Actual,[Parameter(Mandatory=$true)]$Expected)
+    foreach($field in @('RequestId','ConversationId','LeaseId','DispatchId','OwnerPid','OwnerThreadId','OwnerProcessStartTimeUtc','PayloadSha256')){
+        $actualProperty=$Actual.PSObject.Properties[$field]
+        $expectedProperty=$Expected.PSObject.Properties[$field]
+        if($null -eq $actualProperty -or $null -eq $expectedProperty){return $false}
+        if(-not [string]::Equals([string]$actualProperty.Value,[string]$expectedProperty.Value,[System.StringComparison]::Ordinal)){return $false}
+    }
+    return $true
+}
+
+function Resolve-Qwen36RpgCampaignPreDispatchRejection {
+    param(
+        [Parameter(Mandatory=$true)][string]$ConversationId,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [Parameter(Mandatory=$true)]$Lease,
+        [Parameter(Mandatory=$true)][object[]]$LeaseEvents,
+        [Parameter(Mandatory=$true)][string]$Reason,
+        [string]$BasePath=''
+    )
+    if($RequestId -notmatch '^[0-9a-fA-F]{32}$' -or $ConversationId -notmatch '^[0-9a-fA-F]{32}$'){
+        throw 'Pre-dispatch campaign reconciliation requires exact GUID RequestId and ConversationId.'
+    }
+    if([string]$Lease.Status -cne 'Acquired' -or
+       [string]$Lease.RequestId -cne $RequestId -or [string]$Lease.ConversationId -cne $ConversationId){
+        throw 'Pre-dispatch campaign reconciliation lease is not the exact acquired RequestId/ConversationId.'
+    }
+    $leaseId=[string]$Lease.LeaseId
+    $payloadSha256=[string]$Lease.PayloadSha256
+    $ownerProcessStartTimeUtc=[string]$Lease.OwnerProcessStartTimeUtc
+    $ownerPid=0;$ownerThreadId=0
+    try{$ownerPid=[int]$Lease.OwnerPid;$ownerThreadId=[int]$Lease.OwnerThreadId}catch{
+        throw 'Pre-dispatch campaign lease has malformed owner PID/thread identity.'
+    }
+    if($leaseId -notmatch '^[0-9a-fA-F]{32}$' -or $payloadSha256 -notmatch '^[0-9a-fA-F]{64}$' -or
+       $ownerPid -le 0 -or $ownerThreadId -le 0 -or [string]::IsNullOrWhiteSpace($ownerProcessStartTimeUtc)){
+        throw 'Pre-dispatch campaign lease identity is incomplete or malformed.'
+    }
+    try{[void][DateTime]::Parse($ownerProcessStartTimeUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)}
+    catch{throw 'Pre-dispatch campaign lease process-start timestamp is invalid.'}
+    $requestEvents=@($LeaseEvents|Where-Object{
+        $rid='';if($null -ne $_.Data -and $null -ne $_.Data.PSObject.Properties['RequestId']){$rid=[string]$_.Data.RequestId}
+        $rid -ceq $RequestId
+    })
+    $acquired=@($requestEvents|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired'})
+    $dispatch=@($requestEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted'})
+    $bytes=@($requestEvents|Where-Object{$_.EventType -eq 'InteractiveRequestBytesCommitted'})
+    $globalRejected=@($requestEvents|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch'})
+    if($acquired.Count -ne 1 -or $dispatch.Count -ne 0 -or $bytes.Count -ne 0 -or $globalRejected.Count -ne 1 -or
+       [int]$globalRejected[0].Sequence -le [int]$acquired[0].Sequence){
+        throw 'Pre-dispatch campaign rejection requires one ordered acquisition/rejection pair, with no dispatch or request bytes.'
+    }
+    $acquiredData=$acquired[0].Data
+    foreach($field in @('RequestId','ConversationId','LeaseId','OwnerPid','OwnerThreadId','OwnerProcessStartTimeUtc','PayloadSha256')){
+        $property=$acquiredData.PSObject.Properties[$field]
+        if($null -eq $property -or [string]$property.Value -cne [string]$Lease.$field){
+            throw ('Pre-dispatch campaign lease contradicts InteractiveLeaseAcquired field '+$field+'.')
+        }
+    }
+    $rejectData=$globalRejected[0].Data
+    if([string]$rejectData.LeaseId -cne $leaseId -or
+       [string]$rejectData.RequestId -cne $RequestId -or
+       [string]$rejectData.ConversationId -cne $ConversationId){
+        throw 'Global pre-dispatch rejection does not match the exact acquired lease identity.'
+    }
+    $root=Get-Qwen36RpgCampaignRoot -BasePath $BasePath
+    if(-not(Test-Path -LiteralPath $root -PathType Container)){
+        return [pscustomobject]@{Status='NoLinkedCampaign';CampaignId='';RequestId=$RequestId}
+    }
+    $matches=New-Object System.Collections.ArrayList
+    foreach($directory in @(Get-ChildItem -LiteralPath $root -Directory)){
+        $metadataPath=Join-Path $directory.FullName 'campaign.json'
+        if(-not(Test-Path -LiteralPath $metadataPath -PathType Leaf)){throw ('Cannot prove pre-dispatch campaign linkage because metadata is missing: '+$directory.Name)}
+        try{$metadata=Get-Content -LiteralPath $metadataPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop}
+        catch{throw ('Cannot prove pre-dispatch campaign linkage because metadata is corrupt ('+$directory.Name+'): '+$_.Exception.Message)}
+        if([int]$metadata.SchemaVersion -ne 1 -or [string]$metadata.CampaignId -cne [string]$directory.Name){
+            throw ('Cannot prove pre-dispatch campaign linkage because metadata identity is invalid: '+$directory.Name)
+        }
+        if([string]$metadata.ConversationId -ceq $ConversationId){[void]$matches.Add([string]$directory.Name)}
+    }
+    if($matches.Count -eq 0){return [pscustomobject]@{Status='NoLinkedCampaign';CampaignId='';RequestId=$RequestId}}
+    if($matches.Count -ne 1){throw 'ConversationId maps to multiple RPG campaigns during pre-dispatch recovery.'}
+    $campaignId=[string]$matches[0]
+    $campaign=Get-Qwen36RpgCampaign -CampaignId $campaignId -BasePath $BasePath
+    if([string]$campaign.Metadata.ConversationId -cne $ConversationId){throw 'Campaign ConversationId changed during pre-dispatch reconciliation.'}
+    if([string]$campaign.Projection.Status -cne 'Active'){throw 'Pre-dispatch rejection cannot modify a non-Active campaign.'}
+    $links=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnRequestLinked' -and [string]$_.Data.RequestId -ceq $RequestId -and [string]$_.Data.ConversationId -ceq $ConversationId
+    })
+    if($links.Count -eq 0){throw 'The mapped RPG campaign has no exact RequestId-to-turn link for the rejected pre-dispatch request.'}
+    if($links.Count -ne 1){throw 'RPG campaign contains duplicate RequestId-to-turn links during pre-dispatch recovery.'}
+    $link=$links[0].Data
+    $turnId=[string]$link.TurnId
+    $playerTurnEventId=[string]$link.PlayerTurnEventId
+    $contextPacketSha256=[string]$link.ContextPacketSha256
+    if([string]::IsNullOrWhiteSpace($turnId) -or [string]::IsNullOrWhiteSpace($playerTurnEventId) -or $contextPacketSha256 -notmatch '^[0-9a-fA-F]{64}$'){
+        throw 'Pre-dispatch campaign link lacks exact turn, player event or context digest identity.'
+    }
+    $players=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'PlayerTurnPrepared' -and [string]$_.EventId -ceq $playerTurnEventId -and [string]$_.Data.TurnId -ceq $turnId
+    })
+    if($players.Count -ne 1){throw 'Pre-dispatch campaign link does not resolve to exactly one prepared player turn.'}
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $conversationRejected=@($conversation.Events|Where-Object{
+        $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    $conversationTerminal=@($conversation.Events|Where-Object{
+        $_.EventType -in @('RequestOutcomeUnknown','RequestResponseReceived','RequestTerminalFailure') -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    $statusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $RequestId
+    $conversationNoRetry=$conversationRejected[0].Data.PSObject.Properties['NoAutomaticRetry']
+    $prepared=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $RequestId})
+    if($conversationRejected.Count -ne 1 -or $conversationTerminal.Count -ne 0 -or
+       $null -eq $conversationNoRetry -or $conversationNoRetry.Value -isnot [bool] -or -not [bool]$conversationNoRetry.Value -or
+       [string]$conversation.Metadata.Status -cne 'Active' -or [string]$conversation.Metadata.LastRequestId -cne $RequestId -or
+       $statusHistory.ActiveEvents.Count -ne 1 -or $statusHistory.RequestPendingEvents.Count -gt 1 -or
+       $prepared.Count -ne $statusHistory.RequestPendingEvents.Count -or
+       [int]$conversationRejected[0].Sequence -ge [int]$statusHistory.ActiveEvents[0].Sequence){
+        throw 'Conversation pre-dispatch rejection and Active status are not durable for the exact request.'
+    }
+    if($statusHistory.RequestPendingEvents.Count -eq 1 -and
+       ([int]$prepared[0].Sequence -ge [int]$statusHistory.RequestPendingEvents[0].Sequence -or
+        [int]$statusHistory.RequestPendingEvents[0].Sequence -ge [int]$conversationRejected[0].Sequence)){
+        throw 'Prepared request, Pending status, and pre-dispatch rejection chronology is invalid.'
+    }
+    $completed=@($campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.RequestId -ceq $RequestId})
+    $unknown=@($campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $RequestId})
+    $rejected=@($campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnRejected' -and [string]$_.Data.RequestId -ceq $RequestId})
+    if($completed.Count -gt 0 -or $unknown.Count -gt 0){throw 'Pre-dispatch recovery conflicts with an already completed or unknown campaign outcome.'}
+    if($rejected.Count -gt 1){throw 'Duplicate campaign pre-dispatch rejection events exist for the exact RequestId.'}
+    if($rejected.Count -eq 1){
+        $existing=$rejected[0].Data
+        if([string]$existing.TurnId -cne $turnId -or [string]$existing.PlayerTurnEventId -cne $playerTurnEventId){
+            throw 'Existing campaign rejection does not match the exact pre-dispatch turn link.'
+        }
+        $noRetry=$existing.PSObject.Properties['NoAutomaticRetry']
+        if($null -eq $noRetry -or $noRetry.Value -isnot [bool] -or -not [bool]$noRetry.Value){
+            throw 'Existing campaign pre-dispatch rejection lacks actual Boolean NoAutomaticRetry=true.'
+        }
+        return [pscustomobject]@{Status='AlreadyRejectedBeforeDispatch';CampaignId=$campaignId;RequestId=$RequestId;TurnId=$turnId}
+    }
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $campaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{
+        RequestId=$RequestId
+        ConversationId=$ConversationId
+        TurnId=$turnId
+        PlayerTurnEventId=$playerTurnEventId
+        ContextPacketSha256=$contextPacketSha256
+        Reason=$Reason
+        NoAutomaticRetry=$true
+        GenerationDispatched=$false
+        PreDispatchRejected=$true
+        DispatchEvidenceCount=0
+    }) -OperationId ('campaign-turn-pre-dispatch-rejected-'+$RequestId) -BasePath $BasePath)
+    return [pscustomobject]@{Status='RejectedBeforeDispatch';CampaignId=$campaignId;RequestId=$RequestId;TurnId=$turnId;PlayerTurnEventId=$playerTurnEventId}
+}
+
+function Resolve-Qwen36RpgCampaignAbandonedLease {
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$RequestId,[Parameter(Mandatory=$true)]$Lease,[Parameter(Mandatory=$true)][object[]]$LeaseEvents,[string]$BasePath='')
+    $leaseIdentity=New-Qwen36RpgCampaignLeaseIdentityRecord -Lease $Lease -RequestId $RequestId -ConversationId $ConversationId -LeaseEvents $LeaseEvents
+    $root=Get-Qwen36RpgCampaignRoot -BasePath $BasePath
+    if(-not(Test-Path -LiteralPath $root -PathType Container)){
+        return [pscustomobject]@{Status='NoLinkedCampaign';CampaignId='';RequestId=$RequestId}
+    }
+    $matches=New-Object System.Collections.ArrayList
+    foreach($directory in @(Get-ChildItem -LiteralPath $root -Directory)){
+        $metadataPath=Join-Path $directory.FullName 'campaign.json'
+        if(-not(Test-Path -LiteralPath $metadataPath -PathType Leaf)){
+            throw ('Cannot prove RPG campaign linkage because campaign metadata is missing: '+$directory.Name)
+        }
+        try{$metadata=Get-Content -LiteralPath $metadataPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop}
+        catch{throw ('Cannot prove RPG campaign linkage because campaign metadata is corrupt ('+$directory.Name+'): '+$_.Exception.Message)}
+        if([int]$metadata.SchemaVersion -ne 1 -or [string]$metadata.CampaignId -cne [string]$directory.Name){
+            throw ('Cannot prove RPG campaign linkage because campaign metadata identity is invalid: '+$directory.Name)
+        }
+        if([string]$metadata.ConversationId -ceq $ConversationId){[void]$matches.Add([string]$directory.Name)}
+    }
+    if($matches.Count -eq 0){return [pscustomobject]@{Status='NoLinkedCampaign';CampaignId='';RequestId=$RequestId}}
+    if($matches.Count -ne 1){throw ('ConversationId maps to '+$matches.Count+' RPG campaigns; campaign outcome is ambiguous.')}
+    $campaignId=[string]$matches[0]
+    $campaign=Get-Qwen36RpgCampaign -CampaignId $campaignId -BasePath $BasePath
+    if([string]$campaign.Metadata.ConversationId -cne $ConversationId){throw 'RPG campaign ConversationId changed during abandoned-lease reconciliation.'}
+    $links=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnRequestLinked' -and [string]$_.Data.RequestId -ceq $RequestId -and [string]$_.Data.ConversationId -ceq $ConversationId
+    })
+    if($links.Count -eq 0){throw 'The mapped RPG campaign has no exact RequestId-to-turn link; abandoned outcome cannot be inferred.'}
+    if($links.Count -ne 1){throw 'RPG campaign has duplicate RequestId-to-turn link records; campaign outcome is ambiguous.'}
+    $link=$links[0].Data
+    $turnId=[string]$link.TurnId
+    $playerTurnEventId=[string]$link.PlayerTurnEventId
+    $contextPacketSha256=[string]$link.ContextPacketSha256
+    if([string]$link.ConversationId -cne $ConversationId -or
+       [string]::IsNullOrWhiteSpace($turnId) -or
+       [string]::IsNullOrWhiteSpace($playerTurnEventId) -or
+       $contextPacketSha256 -notmatch '^[0-9a-fA-F]{64}$'){
+        throw 'RPG turn link does not contain an exact ConversationId, TurnId, PlayerTurnEventId and context-packet digest.'
+    }
+    $playerEvents=@($campaign.Events|Where-Object{
+        [string]$_.EventId -ceq $playerTurnEventId -and $_.EventType -eq 'PlayerTurnPrepared' -and [string]$_.Data.TurnId -ceq $turnId
+    })
+    if($playerEvents.Count -ne 1){throw 'RPG turn link does not resolve to exactly one matching PlayerTurnPrepared event.'}
+    $completed=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    $rejected=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnRejected' -and [string]$_.Data.TurnId -ceq $turnId
+    })
+    if($completed.Count -gt 0 -or $rejected.Count -gt 0){
+        throw 'RPG campaign already contains a completed or rejected record for the linked turn; unknown-outcome recovery would conflict.'
+    }
+    $unknown=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    if($unknown.Count -gt 1){throw 'RPG campaign has duplicate unknown-outcome records for the exact RequestId.'}
+    if($unknown.Count -eq 1){
+        $existingNoReplay=$unknown[0].Data.PSObject.Properties['NoReplay']
+        if([string]$unknown[0].Data.TurnId -cne $turnId -or
+           [string]$unknown[0].Data.PlayerTurnEventId -cne $playerTurnEventId -or
+           [string]$unknown[0].Data.ConversationId -cne $ConversationId -or
+           -not (Test-Qwen36RpgCampaignLeaseIdentityMatches -Actual $unknown[0].Data.LeaseIdentity -Expected $leaseIdentity) -or
+           $null -eq $existingNoReplay -or $existingNoReplay.Value -isnot [bool] -or -not [bool]$existingNoReplay.Value){
+            throw 'Existing CampaignTurnOutcomeUnknown does not match the exact request, turn and eight-field lease identity.'
+        }
+        return [pscustomobject]@{Status='AlreadyOutcomeUnknown';CampaignId=$campaignId;TurnId=$turnId;PlayerTurnEventId=$playerTurnEventId;RequestId=$RequestId}
+    }
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $campaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{
+        TurnId=$turnId
+        PlayerTurnEventId=$playerTurnEventId
+        RequestId=$RequestId
+        ConversationId=$ConversationId
+        LeaseIdentity=$leaseIdentity
+        Reason='The exact linked generation request entered dispatch and has no durable terminal conversation event. No replay is allowed.'
+        NoReplay=$true
+        RecoveredFromAbandonedLease=$true
+    }) -OperationId ('campaign-turn-unknown-lease-'+$RequestId) -BasePath $BasePath)
+    return [pscustomobject]@{Status='OutcomeUnknown';CampaignId=$campaignId;TurnId=$turnId;PlayerTurnEventId=$playerTurnEventId;RequestId=$RequestId}
+}
+
+function Complete-Qwen36RpgCampaignUnknownAcknowledgement {
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$RequestId,[string]$BasePath='')
+    $root=Get-Qwen36RpgCampaignRoot -BasePath $BasePath
+    if(-not(Test-Path -LiteralPath $root -PathType Container)){
+        return [pscustomobject]@{Status='NoLinkedCampaign';CampaignId='';RequestId=$RequestId}
+    }
+    $matches=New-Object System.Collections.ArrayList
+    foreach($directory in @(Get-ChildItem -LiteralPath $root -Directory)){
+        $metadataPath=Join-Path $directory.FullName 'campaign.json'
+        if(-not(Test-Path -LiteralPath $metadataPath -PathType Leaf)){throw ('Cannot prove campaign acknowledgement linkage because metadata is missing: '+$directory.Name)}
+        try{$metadata=Get-Content -LiteralPath $metadataPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop}
+        catch{throw ('Cannot prove campaign acknowledgement linkage because metadata is corrupt ('+$directory.Name+'): '+$_.Exception.Message)}
+        if([int]$metadata.SchemaVersion -ne 1 -or [string]$metadata.CampaignId -cne [string]$directory.Name){
+            throw ('Cannot prove campaign acknowledgement linkage because metadata identity is invalid: '+$directory.Name)
+        }
+        if([string]$metadata.ConversationId -ceq $ConversationId){[void]$matches.Add([string]$directory.Name)}
+    }
+    if($matches.Count -eq 0){return [pscustomobject]@{Status='NoLinkedCampaign';CampaignId='';RequestId=$RequestId}}
+    if($matches.Count -ne 1){throw 'ConversationId maps to multiple RPG campaigns during no-retry acknowledgement.'}
+    $campaignId=[string]$matches[0]
+    $campaign=Get-Qwen36RpgCampaign -CampaignId $campaignId -BasePath $BasePath
+    if([string]$campaign.Metadata.ConversationId -cne $ConversationId){throw 'Campaign ConversationId changed during no-retry acknowledgement.'}
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $identity=Get-Qwen36UnknownOutcomeIdentityEvidence -RequestId $RequestId -ConversationId $ConversationId -BasePath $BasePath -RequireGlobalAcknowledgement
+    if($null -eq $identity.GlobalAcknowledgement -or $null -eq $identity.ConversationAcknowledgement){
+        throw 'Campaign reactivation requires both exact durable global and conversation no-retry acknowledgements.'
+    }
+    $globalNoRetry=$identity.GlobalAcknowledgement.Data.PSObject.Properties['NoRetry']
+    $conversationNoRetry=$identity.ConversationAcknowledgement.Data.PSObject.Properties['NoRetry']
+    if($null -eq $globalNoRetry -or $globalNoRetry.Value -isnot [bool] -or -not [bool]$globalNoRetry.Value -or
+       $null -eq $conversationNoRetry -or $conversationNoRetry.Value -isnot [bool] -or -not [bool]$conversationNoRetry.Value){
+        throw 'Both campaign finalization acknowledgements must contain an actual Boolean NoRetry=true.'
+    }
+    if([string]$conversation.Metadata.LastRequestId -cne $RequestId){
+        return [pscustomobject]@{Status='AcknowledgedSuperseded';CampaignId=$campaignId;RequestId=$RequestId}
+    }
+    if([string]$conversation.Metadata.Status -cne 'Active'){
+        throw 'Conversation metadata does not identify the exact acknowledged RequestId as Active; campaign acknowledgement is not applied.'
+    }
+    $leaseIdentity=New-Qwen36RpgCampaignLeaseIdentityRecord -Lease $identity.Lease -RequestId $RequestId -ConversationId $ConversationId -LeaseEvents $identity.LeaseEvents
+    $statusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $RequestId
+    $pendingEvents=@($statusHistory.RequestPendingEvents)
+    $outcomeUnknownEvents=@($statusHistory.Events|Where-Object{[string]$_.Data.Status -ceq 'OutcomeUnknown'})
+    $activeEvents=@($statusHistory.ActiveEvents)
+    if($statusHistory.Events.Count -ne 3 -or $pendingEvents.Count -ne 1 -or
+       $outcomeUnknownEvents.Count -ne 1 -or $activeEvents.Count -ne 1 -or
+       [int]$pendingEvents[0].Sequence -ge [int]$outcomeUnknownEvents[0].Sequence -or
+       [int]$outcomeUnknownEvents[0].Sequence -ge [int]$identity.ConversationAcknowledgement.Sequence -or
+       [int]$identity.ConversationAcknowledgement.Sequence -ge [int]$activeEvents[0].Sequence){
+        throw 'Campaign reactivation requires exactly one RequestPending, one OutcomeUnknown, and one Active status event in order, with a valid no-retry acknowledgement between OutcomeUnknown and Active.'
+    }
+    $links=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnRequestLinked' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    if($links.Count -eq 0){throw 'The mapped RPG campaign has no exact RequestId-to-turn link; no-retry acknowledgement cannot be finalized.'}
+    if($links.Count -ne 1){throw 'RPG campaign request link is ambiguous during no-retry acknowledgement.'}
+    $link=$links[0].Data
+    $turnId=[string]$link.TurnId
+    $playerTurnEventId=[string]$link.PlayerTurnEventId
+    if([string]$link.ConversationId -cne $ConversationId -or
+       [string]::IsNullOrWhiteSpace($turnId) -or
+       [string]::IsNullOrWhiteSpace($playerTurnEventId) -or
+       [string]$link.ContextPacketSha256 -notmatch '^[0-9a-fA-F]{64}$'){
+        throw 'RPG campaign request link lacks an exact ConversationId, TurnId, PlayerTurnEventId or context-packet digest.'
+    }
+    $playerEvents=@($campaign.Events|Where-Object{
+        [string]$_.EventId -ceq $playerTurnEventId -and $_.EventType -eq 'PlayerTurnPrepared' -and [string]$_.Data.TurnId -ceq $turnId
+    })
+    if($playerEvents.Count -ne 1){throw 'RPG campaign no-retry link does not resolve to exactly one matching PlayerTurnPrepared event.'}
+    $completed=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    $rejected=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnRejected' -and [string]$_.Data.TurnId -ceq $turnId
+    })
+    if($completed.Count -gt 0 -or $rejected.Count -gt 0){
+        throw 'RPG campaign already contains a completed or rejected record for the linked turn; no-retry activation would conflict.'
+    }
+    $unknown=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    if($unknown.Count -eq 0){return [pscustomobject]@{Status='NoUnknownCampaignTurn';CampaignId=$campaignId;RequestId=$RequestId}}
+    if($unknown.Count -ne 1){
+        throw 'Campaign contains duplicate unknown-outcome records for the acknowledged RequestId.'
+    }
+    $unknownData=$unknown[0].Data
+    $noReplay=$unknownData.PSObject.Properties['NoReplay']
+    if([string]$unknownData.TurnId -cne $turnId -or
+       [string]$unknownData.PlayerTurnEventId -cne $playerTurnEventId -or
+       [string]$unknownData.ConversationId -cne $ConversationId -or
+       -not (Test-Qwen36RpgCampaignLeaseIdentityMatches -Actual $unknownData.LeaseIdentity -Expected $leaseIdentity) -or
+       $null -eq $noReplay -or $noReplay.Value -isnot [bool] -or -not [bool]$noReplay.Value){
+        throw 'Campaign unknown-outcome record does not match the exact acknowledged RequestId-to-turn link and eight-field lease identity.'
+    }
+    $reactivations=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    if($reactivations.Count -gt 1){throw 'Duplicate campaign Active finalization events exist for the acknowledged RequestId.'}
+    if([string]$campaign.Projection.Status -ceq 'Active'){
+        if($reactivations.Count -ne 1 -or
+           [string]$reactivations[0].Data.TurnId -cne $turnId -or
+           [string]$reactivations[0].Data.PlayerTurnEventId -cne $playerTurnEventId){
+            throw 'Campaign is Active without exactly one matching request-scoped no-retry finalization event.'
+        }
+        return [pscustomobject]@{Status='AlreadyActive';CampaignId=$campaignId;RequestId=$RequestId;TurnId=$turnId}
+    }
+    if([string]$campaign.Projection.Status -cne 'OutcomeUnknown'){
+        throw ('Campaign status is not recoverable after exact acknowledgement: '+[string]$campaign.Projection.Status)
+    }
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $campaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{
+        Status='Active';Reason='User acknowledged the matching unknown prior outcome without retry.';RequestId=$RequestId
+        TurnId=$turnId;PlayerTurnEventId=$playerTurnEventId
+    }) -OperationId ('campaign-unknown-ack-'+$RequestId) -BasePath $BasePath)
+    return [pscustomobject]@{Status='CampaignReactivated';CampaignId=$campaignId;RequestId=$RequestId;TurnId=$turnId;PlayerTurnEventId=$playerTurnEventId}
 }
 
 function Invoke-Qwen36RpgCampaignControls {
     param([Parameter(Mandatory=$true)][string]$CampaignId,[string]$BasePath='')
     while($true){
         $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+        $blockingLease=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
         $outcomeUnknown=([string]$campaign.Projection.Status -ceq 'OutcomeUnknown')
+        $identityAvailable=($null -ne $blockingLease -and $null -ne $blockingLease.PSObject.Properties['IdentityAvailable'] -and [bool]$blockingLease.IdentityAvailable)
+        $campaignRequestId=''
+        if($identityAvailable -and $null -ne $blockingLease -and
+           [string]$blockingLease.ConversationId -ceq [string]$campaign.Metadata.ConversationId){
+            $campaignRequestId=[string]$blockingLease.RequestId
+        }
         Write-Host ''
         Write-Host 'CAMPAIGN CONTROLS' -ForegroundColor Cyan
-        if($outcomeUnknown){
-            Write-Host 'Campaign is paused. No Dalen action is accepted until the unknown outcome is acknowledged.' -ForegroundColor Yellow
-            Write-Host ' 4. Acknowledge unknown outcome without retry'
-            Write-Host ' 5. Read Campaign Desk'
-            Write-Host ' 6. Read Session Journal'
+        if($null -ne $blockingLease -and -not $identityAvailable){
+            Write-Host 'The shared generation lane is busy or recovery has no lock-consistent identity.' -ForegroundColor Yellow
+            Write-Host ([string]$blockingLease.RecoveryReason) -ForegroundColor Red
+            Write-Host 'No RequestId or ConversationId is available. No acknowledgement will be requested.'
+            Write-Host ' 4. Recheck recovery state'
+        }elseif($null -ne $blockingLease -and [string]$blockingLease.RecoveryPhase -ceq 'GlobalNoRetryPersistedAwaitingFinalization'){
+            Write-Host 'The exact no-retry decision is durable; Phase B finalization remains blocked.' -ForegroundColor Yellow
+            Write-Host 'No second acknowledgement phrase will be requested.'
+            Write-Host ' 4. Retry automatic finalization'
+        }elseif($null -ne $blockingLease -and [string]$blockingLease.Status -ceq 'OutcomeUnknown' -and [string]$blockingLease.RecoveryPhase -ceq 'UnknownReconciledAwaitingNoRetry' -and [bool]$blockingLease.RecoveryVerified){
+            if($outcomeUnknown -and [string]$campaign.Metadata.ConversationId -ceq [string]$blockingLease.ConversationId -and $campaignRequestId -ceq [string]$blockingLease.RequestId){
+                Write-Host 'This campaign turn has an unknown outcome and will not be replayed.' -ForegroundColor Yellow
+            }else{
+                Write-Host 'A verified foreign request blocks the shared generation lane. The current campaign remains unchanged.' -ForegroundColor Yellow
+            }
+            Write-Host ' 4. Inspect / acknowledge the exact prior request without retry'
+        }elseif($null -ne $blockingLease){
+            Write-Host ('The generation lane remains blocked. Recovery phase: '+[string]$blockingLease.RecoveryPhase+'.') -ForegroundColor Yellow
+            Write-Host ([string]$blockingLease.RecoveryReason)
+            Write-Host 'Acknowledgement is unavailable until the exact recovery phase is verified.'
+            Write-Host ' 4. Recheck recovery state'
+        }elseif($outcomeUnknown){
+            Write-Host 'Campaign is paused with an unknown outcome, but no matching global lease identity is available.' -ForegroundColor Red
+            Write-Host 'No acknowledgement phrase is available without exact global identity.'
+            Write-Host ' 4. Recheck campaign recovery state'
         }else{
             Write-Host ' 1. Resume Dalen action / dialogue'
             Write-Host ' 2. Review pending state proposals'
             Write-Host ' 3. Rebuild derived state projection'
-            Write-Host ' 4. Read Campaign Desk'
-            Write-Host ' 5. Read Session Journal'
         }
         Write-Host ' 0 or /back. Return to RPG menu'
         $choice=Read-Host 'Campaign controls'
         if($choice -ceq '0' -or $choice -ceq '/back'){return 'Back'}
         switch($choice){
-            '1' {
-                if($outcomeUnknown){Write-Host 'Resume is unavailable while the request outcome is unknown. Acknowledge without retry first.' -ForegroundColor Yellow;continue}
-                return 'Resume'
-            }
-            '2' {
-                if($outcomeUnknown){Write-Host 'Proposal review is unavailable until acknowledgement.' -ForegroundColor Yellow;continue}
-                Review-Qwen36RpgPendingProposals -CampaignId $CampaignId -BasePath $BasePath
-            }
-            '3' {
-                if($outcomeUnknown){Write-Host 'Projection rebuild is unavailable until acknowledgement.' -ForegroundColor Yellow;continue}
-                [void](Save-Qwen36RpgCampaignProjection -CampaignId $CampaignId -BasePath $BasePath)
-                Write-Host 'Projection rebuilt from append-only events.' -ForegroundColor Green
-            }
+            '1' {if($outcomeUnknown -or $null -ne $blockingLease){Write-Host 'Resume is unavailable while recovery blocks the lane.' -ForegroundColor Yellow;continue};return 'Resume'}
+            '2' {if($outcomeUnknown -or $null -ne $blockingLease){Write-Host 'Proposal review is unavailable until the lane is clear.' -ForegroundColor Yellow;continue};Review-Qwen36RpgPendingProposals -CampaignId $CampaignId -BasePath $BasePath}
+            '3' {if($outcomeUnknown -or $null -ne $blockingLease){Write-Host 'Projection rebuild is unavailable until the lane is clear.' -ForegroundColor Yellow;continue};[void](Save-Qwen36RpgCampaignProjection -CampaignId $CampaignId -BasePath $BasePath);Write-Host 'Projection rebuilt from append-only events.' -ForegroundColor Green}
             '4' {
-                if(-not $outcomeUnknown){Show-LocalAIRpgCampaignDesk -CampaignId $CampaignId -BasePath $BasePath;continue}
                 try{
+                    $blockingLease=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
+                    $identityAvailable=($null -ne $blockingLease -and $null -ne $blockingLease.PSObject.Properties['IdentityAvailable'] -and [bool]$blockingLease.IdentityAvailable)
+                    if(-not $identityAvailable){Write-Host 'Recovery has no verified identity. No acknowledgement phrase was requested.' -ForegroundColor Yellow;continue}
+                    if([string]$blockingLease.RecoveryPhase -ceq 'GlobalNoRetryPersistedAwaitingFinalization'){Write-Host 'Phase B is already durable. No second acknowledgement phrase will be requested.' -ForegroundColor Yellow;continue}
+                    if([string]$blockingLease.Status -cne 'OutcomeUnknown' -or [string]$blockingLease.RecoveryPhase -cne 'UnknownReconciledAwaitingNoRetry' -or -not [bool]$blockingLease.RecoveryVerified){Write-Host 'The verified Phase A gate is not satisfied. No phrase was requested.' -ForegroundColor Yellow;continue}
+                    $requestId=[string]$blockingLease.RequestId
+                    $conversationId=[string]$blockingLease.ConversationId
+                    if($requestId -notmatch '^[0-9a-fA-F]{32}$' -or $conversationId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Verified Phase A result lacks exact request/conversation identity.'}
                     $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-                    if([string]$campaign.Projection.Status -cne 'OutcomeUnknown'){Write-Host 'No unknown outcome is awaiting acknowledgement.' -ForegroundColor Yellow;continue}
-                    $conversationId=[string]$campaign.Metadata.ConversationId
-                    $conversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
-                    $requestId=Assert-Qwen36RpgUnknownOutcomeRequestIdentity -Campaign $campaign -Conversation $conversation
-                    Write-Host 'The prior request outcome is unknown. It will not be replayed.' -ForegroundColor Yellow
-                    $phrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
-
-                    # Re-read both records immediately before invoking the shared resolver.
-                    $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-                    $conversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
-                    $confirmedRequestId=Assert-Qwen36RpgUnknownOutcomeRequestIdentity -Campaign $campaign -Conversation $conversation
-                    if($confirmedRequestId -cne $requestId){throw 'RequestId changed during acknowledgement; campaign remains paused.'}
-
-                    Resolve-Qwen36ConversationUnknownOutcome -ConversationId $conversationId -Confirmation $phrase -BasePath $BasePath
-
-                    # Do not append CampaignStatusChanged=Active until the same request's conversation acknowledgement is durable.
-                    $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-                    $conversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
-                    $verifiedRequestId=Assert-Qwen36RpgUnknownOutcomeRequestIdentity -Campaign $campaign -Conversation $conversation
-                    $acknowledged=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId -and [bool]$_.Data.NoRetry})
-                    if($verifiedRequestId -cne $requestId -or [string]$conversation.Metadata.Status -cne 'Active' -or $acknowledged.Count -lt 1){
-                        throw 'Matching conversation no-retry acknowledgement is not durable; campaign remains paused.'
+                    $sameCampaign=([string]$campaign.Metadata.ConversationId -ceq $conversationId -and $outcomeUnknown -and $campaignRequestId -ceq $requestId)
+                    if($sameCampaign){
+                        $conversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
+                        if((Assert-Qwen36RpgUnknownOutcomeRequestIdentity -Campaign $campaign -Conversation $conversation -BasePath $BasePath) -cne $requestId){throw 'Campaign/global RequestId mismatch.'}
+                    }else{
+                        Write-Host 'The verified prior request belongs to another conversation; the current campaign will not be modified.' -ForegroundColor Yellow
+                        $selected=Read-Host 'Type the exact blocking RequestId to select it for no-retry acknowledgement'
+                        if($selected -cne $requestId){throw 'Selected RequestId did not match.'}
                     }
-                    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{Status='Active';Reason='User acknowledged the matching unknown prior outcome without retry.';RequestId=$requestId}) -OperationId ('campaign-unknown-ack-'+$requestId) -BasePath $BasePath)
-                    $campaignAfter=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-                    if([string]$campaignAfter.Projection.Status -cne 'Active'){throw 'Campaign did not become Active after the durable matching acknowledgement.'}
-                    Write-Host 'Unknown outcome acknowledged. The prior request was not replayed.' -ForegroundColor Yellow
-                    return 'Resume'
-                }catch{Write-Host ('Acknowledgement failed: '+$_.Exception.Message) -ForegroundColor Red}
+                    $phrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
+                    $latest=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
+                    $latestIdentity=($null -ne $latest -and $null -ne $latest.PSObject.Properties['IdentityAvailable'] -and [bool]$latest.IdentityAvailable)
+                    if(-not $latestIdentity -or [string]$latest.Status -cne 'OutcomeUnknown' -or [string]$latest.RecoveryPhase -cne 'UnknownReconciledAwaitingNoRetry' -or -not [bool]$latest.RecoveryVerified -or [string]$latest.RequestId -cne $requestId -or [string]$latest.ConversationId -cne $conversationId){throw 'The exact verified blocker changed during acknowledgement entry; no resolver call was made.'}
+                    Resolve-Qwen36ConversationUnknownOutcome -ConversationId $conversationId -ExpectedRequestId $requestId -Confirmation $phrase -BasePath $BasePath
+                    if($sameCampaign){
+                        $campaignAfter=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+                        if([string]$campaignAfter.Projection.Status -cne 'Active'){throw 'Matching campaign finalization is not durable; Dalen remains blocked.'}
+                        Write-Host 'The exact campaign turn was acknowledged without retry.' -ForegroundColor Yellow
+                        return 'Resume'
+                    }
+                    Write-Host 'The foreign prior request was finalized without retry. The current campaign was not modified.' -ForegroundColor Yellow
+                    return 'Back'
+                }catch{Write-Host ('Recovery action failed: '+$_.Exception.Message) -ForegroundColor Red}
             }
-            '5' {
-                if($outcomeUnknown){Show-LocalAIRpgCampaignDesk -CampaignId $CampaignId -BasePath $BasePath}
-                else{Show-LocalAIRpgSessionJournal -CampaignId $CampaignId -BasePath $BasePath}
-            }
-            '6' {
-                if($outcomeUnknown){Show-LocalAIRpgSessionJournal -CampaignId $CampaignId -BasePath $BasePath}
-                else{Write-Host 'Invalid campaign control selection.' -ForegroundColor Yellow}
-            }
-            default {
-                if($outcomeUnknown){Write-Host 'Only no-retry acknowledgement, read-only desk/journal views, or return-to-menu are available.' -ForegroundColor Yellow}
-                else{Write-Host 'Invalid campaign control selection.' -ForegroundColor Yellow}
-            }
+            default {Write-Host 'Only a verified no-retry recovery route or return-to-menu is available.' -ForegroundColor Yellow}
         }
     }
 }
@@ -432,6 +1037,15 @@ function Invoke-Qwen36RpgCampaignConsole {
     while($true){
         $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
         Show-Qwen36RpgCampaignState -Campaign $campaign
+        $blockingLease=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
+        if($null -ne $blockingLease -and [string]$campaign.Projection.Status -cne 'OutcomeUnknown'){
+            $identityAvailable=($null -ne $blockingLease.PSObject.Properties['IdentityAvailable'] -and [bool]$blockingLease.IdentityAvailable)
+            if($identityAvailable){Write-Host ('Generation is blocked by a verified prior request in phase '+[string]$blockingLease.RecoveryPhase+'.') -ForegroundColor Yellow}
+            else{Write-Host ('Generation is blocked or busy. Recovery phase: '+[string]$blockingLease.RecoveryPhase+'. '+[string]$blockingLease.RecoveryReason) -ForegroundColor Yellow;Write-Host 'No request identity is available; no acknowledgement prompt will be shown.'}
+            $controlResult=Invoke-Qwen36RpgCampaignControls -CampaignId $CampaignId -BasePath $BasePath
+            if($controlResult -ceq 'Back'){return}
+            continue
+        }
         if([string]$campaign.Projection.Status -ceq 'OutcomeUnknown'){
             Write-Host 'Campaign actions are blocked. Acknowledge the unknown outcome without retry before continuing.' -ForegroundColor Yellow
             $controlResult=Invoke-Qwen36RpgCampaignControls -CampaignId $CampaignId -BasePath $BasePath
