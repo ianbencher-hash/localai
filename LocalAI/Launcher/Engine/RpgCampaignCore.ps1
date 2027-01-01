@@ -189,7 +189,7 @@ function Test-LocalAIRpgTextEvidence {
     return ($Quote.IndexOf($Value,[System.StringComparison]::OrdinalIgnoreCase) -ge 0)
 }
 function Get-LocalAIRpgAuthoritativePlayerSource {
-    param([Parameter(Mandatory=$true)][array]$Events,[Parameter(Mandatory=$true)][string]$EvidenceQuote)
+    param([Parameter(Mandatory=$true)][AllowEmptyCollection()][array]$Events,[Parameter(Mandatory=$true)][string]$EvidenceQuote)
     $matches=New-Object System.Collections.ArrayList
     foreach($event in $Events){
         if([string](Get-LocalAIRpgField -Object $event -Name 'EventType' -Default '') -cne 'PlayerTurnPrepared'){continue}
@@ -226,7 +226,7 @@ function Test-LocalAIRpgPlayerActionEvidence {
     return $true
 }
 function Test-LocalAIRpgStateProposal {
-    param([Parameter(Mandatory=$true)]$Proposal,[Parameter(Mandatory=$true)][array]$Events,[Parameter(Mandatory=$true)]$Projection)
+    param([Parameter(Mandatory=$true)]$Proposal,[Parameter(Mandatory=$true)][AllowEmptyCollection()][array]$Events,[Parameter(Mandatory=$true)]$Projection)
     $op=[string](Get-LocalAIRpgField -Object $Proposal -Name 'Operation' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'operation' -Default ''))
     $data=Get-LocalAIRpgField -Object $Proposal -Name 'Data' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'data' -Default $null)
     $sourceIdsField=Get-LocalAIRpgProposalSourceEventIdsField -Proposal $Proposal

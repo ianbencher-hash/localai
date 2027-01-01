@@ -359,12 +359,46 @@ try{
     $proposalSnake['source_event_ids']=@([string]$shapePlayerEvent.EventId)
     $snakeValidation=Test-LocalAIRpgStateProposal -Proposal $proposalSnake -Events @($proposalShapeCampaign.Events) -Projection $proposalShapeCampaign.Projection
     Assert-CrossMode ([bool]$snakeValidation.Valid) 'The legacy snake-case source_event_ids alias remains supported.'
+
+    # Empty event collections are valid validator inputs, but never authoritative evidence.
+    $emptyAuthoritySource=Get-LocalAIRpgAuthoritativePlayerSource -Events @() -EvidenceQuote $shapeText
+    Assert-CrossMode ($null -eq $emptyAuthoritySource) 'The authoritative-player-source helper accepts an empty collection and returns no source.'
+    $emptyEventsValidation=Test-LocalAIRpgStateProposal -Proposal $proposalOne -Events @() -Projection $proposalShapeCampaign.Projection
+    Assert-CrossMode (-not [bool]$emptyEventsValidation.Valid -and
+        @($emptyEventsValidation.Errors|Where-Object{$_ -ceq ('Source event ID is missing or ambiguous: '+[string]$shapePlayerEvent.EventId)}).Count -eq 1 -and
+        @($emptyEventsValidation.Errors|Where-Object{$_ -ceq 'A Dalen-controlled credit transaction must quote the exact authoritative PlayerTurnPrepared source; model narration cannot establish it.'}).Count -eq 1) 'An empty validator event collection returns structured source-missing and authoritative-player errors without a parameter-binding exception.'
+
+    # Unknown source IDs and duplicate matches are normal invalid evidence, never binder failures or arbitrary selection.
+    $unmatchedProposal=Copy-CrossModeMap -InputObject $proposalBase
+    $unmatchedProposal['SourceEventIds']=@('ffffffffffffffffffffffffffffffff')
+    $unmatchedValidation=Test-LocalAIRpgStateProposal -Proposal $unmatchedProposal -Events @($proposalShapeCampaign.Events) -Projection $proposalShapeCampaign.Projection
+    Assert-CrossMode (-not [bool]$unmatchedValidation.Valid -and
+        @($unmatchedValidation.Errors|Where-Object{$_ -ceq 'Source event ID is missing or ambiguous: ffffffffffffffffffffffffffffffff'}).Count -eq 1 -and
+        @($unmatchedValidation.Errors|Where-Object{$_ -ceq 'A Dalen-controlled credit transaction must quote the exact authoritative PlayerTurnPrepared source; model narration cannot establish it.'}).Count -eq 1) 'An unknown source ID fails closed with structured missing-source and authoritative-player errors.'
+
+    $duplicateSourceEvents=@($proposalShapeCampaign.Events)+@($proposalShapeCampaign.Events|Where-Object{[string]$_.EventId -ceq [string]$shapePlayerEvent.EventId})
+    $duplicateSourceValidation=Test-LocalAIRpgStateProposal -Proposal $proposalOne -Events $duplicateSourceEvents -Projection $proposalShapeCampaign.Projection
+    Assert-CrossMode (-not [bool]$duplicateSourceValidation.Valid -and
+        @($duplicateSourceValidation.Errors|Where-Object{$_ -ceq ('Source event ID is missing or ambiguous: '+[string]$shapePlayerEvent.EventId)}).Count -eq 1) 'A duplicated source EventId is rejected as ambiguous rather than selecting one event.'
+
+    $secondPlayerAuthorityEvent=[pscustomobject]@{
+        EventId='eeeeeeeeeeee4eee8eeeeeeeeeeeeeee';EventType='PlayerTurnPrepared'
+        Data=[pscustomobject]@{PlayerText=$shapeText;Actor='Player';ActorId='Player'}
+    }
+    $ambiguousAuthorityEvents=@($proposalShapeCampaign.Events)+@($secondPlayerAuthorityEvent)
+    $ambiguousAuthorityProposal=Copy-CrossModeMap -InputObject $proposalBase
+    $ambiguousAuthorityProposal['SourceEventIds']=@([string]$shapePlayerEvent.EventId,[string]$secondPlayerAuthorityEvent.EventId)
+    $ambiguousAuthorityValidation=Test-LocalAIRpgStateProposal -Proposal $ambiguousAuthorityProposal -Events $ambiguousAuthorityEvents -Projection $proposalShapeCampaign.Projection
+    Assert-CrossMode (-not [bool]$ambiguousAuthorityValidation.Valid -and
+        @($ambiguousAuthorityValidation.Errors|Where-Object{$_ -ceq 'A Dalen-controlled credit transaction must quote the exact authoritative PlayerTurnPrepared source; model narration cannot establish it.'}).Count -eq 1) 'Multiple matching PlayerTurnPrepared sources remain ambiguous and cannot establish authoritative player evidence.'
     foreach($badKind in @('missing','null','scalar','zero')){
         $badProposal=Copy-CrossModeMap -InputObject $proposalBase
         if($badKind -ceq 'null'){$badProposal['SourceEventIds']=$null}elseif($badKind -ceq 'scalar'){$badProposal['SourceEventIds']='one'}elseif($badKind -ceq 'zero'){$badProposal['SourceEventIds']=@()}
         $badValidation=Test-LocalAIRpgStateProposal -Proposal $badProposal -Events @($proposalShapeCampaign.Events) -Projection $proposalShapeCampaign.Projection
         $expected=if($badKind -ceq 'missing'){'SourceEventIds field is missing.'}elseif($badKind -ceq 'null'){'SourceEventIds field is explicitly null.'}elseif($badKind -ceq 'scalar'){'SourceEventIds must be an array or IList; scalar values are not accepted.'}else{'At least one source event ID is required.'}
         Assert-CrossMode (-not [bool]$badValidation.Valid -and @($badValidation.Errors|Where-Object{$_ -ceq $expected}).Count -eq 1) ('Proposal SourceEventIds '+$badKind+' shape is rejected.')
+        $badEmptyEventsValidation=Test-LocalAIRpgStateProposal -Proposal $badProposal -Events @() -Projection $proposalShapeCampaign.Projection
+        Assert-CrossMode (-not [bool]$badEmptyEventsValidation.Valid -and @($badEmptyEventsValidation.Errors|Where-Object{$_ -ceq $expected}).Count -eq 1) ('Proposal SourceEventIds '+$badKind+' shape remains structured-invalid with an empty event collection.')
     }
 
     # Stable ProposalId retries keep the raw shape distinction without duplicating invalid events.
@@ -796,6 +830,32 @@ try{
     $sameVersionRetryAfter=Get-LocalAIRpgCampaign -CampaignId $sameVersionRetryCampaign.Metadata.CampaignId -BasePath $tempRoot
     $sameVersionStoredAfter=@($sameVersionRetryAfter.Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $sameVersionRetryId})
     Assert-CrossMode ($sameVersionRetryFirst.Status -ceq 'Invalid' -and [string]$sameVersionRetryFirst.ValidationErrors[0] -ceq 'SourceEventIds field is missing.' -and $sameVersionRetrySecond.Status -ceq 'Invalid' -and $sameVersionStoredBefore.Count -eq 1 -and $sameVersionStoredAfter.Count -eq 1) 'Same-version stable ProposalId retry preserves the current missing-source validation error without duplication.'
+
+    $sameVersionInvalidConfirmRejected=$false
+    try{[void](Confirm-LocalAIRpgStateProposal -CampaignId $sameVersionRetryCampaign.Metadata.CampaignId -ProposalId $sameVersionRetryId -Confirmation 'CONFIRM' -BasePath $tempRoot)}catch{$sameVersionInvalidConfirmRejected=$true}
+    $sameVersionAfterConfirm=Get-LocalAIRpgCampaign -CampaignId $sameVersionRetryCampaign.Metadata.CampaignId -BasePath $tempRoot
+    Assert-CrossMode ($sameVersionInvalidConfirmRejected -and @($sameVersionAfterConfirm.Events|Where-Object{$_.EventType -eq 'StateProposalCommitted' -and [string]$_.Data.ProposalId -ceq $sameVersionRetryId}).Count -eq 0) 'An Invalid stable-ID proposal cannot be promoted through Confirm after empty-event validation.'
+
+    # Zero-item source-list retries are stable too; shape changes remain a hard conflict.
+    $stableZeroRetryCampaign=New-LocalAIRpgCampaign -CampaignName 'Current stable zero-source retry' -ConversationId ('current-zero-retry-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot
+    $stableZeroRetryId='eeeeeeeeeeee4eee8eeeeeeeeeeeeeee'
+    $stableZeroProposal=Copy-CrossModeMap -InputObject $proposalBase
+    $stableZeroProposal['SourceEventIds']=@()
+    $stableZeroFirst=Store-LocalAIRpgStateProposal -CampaignId $stableZeroRetryCampaign.Metadata.CampaignId -Proposal $stableZeroProposal -ProposalId $stableZeroRetryId -BasePath $tempRoot
+    $stableZeroStoredBefore=@((Get-LocalAIRpgCampaign -CampaignId $stableZeroRetryCampaign.Metadata.CampaignId -BasePath $tempRoot).Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $stableZeroRetryId})
+    $stableZeroSecond=Store-LocalAIRpgStateProposal -CampaignId $stableZeroRetryCampaign.Metadata.CampaignId -Proposal $stableZeroProposal -ProposalId $stableZeroRetryId -BasePath $tempRoot
+    $stableZeroAfter=Get-LocalAIRpgCampaign -CampaignId $stableZeroRetryCampaign.Metadata.CampaignId -BasePath $tempRoot
+    $stableZeroStoredAfter=@($stableZeroAfter.Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $stableZeroRetryId})
+    Assert-CrossMode ($stableZeroFirst.Status -ceq 'Invalid' -and @($stableZeroFirst.ValidationErrors|Where-Object{$_ -ceq 'At least one source event ID is required.'}).Count -eq 1 -and
+        $stableZeroSecond.Status -ceq 'Invalid' -and $stableZeroStoredBefore.Count -eq 1 -and $stableZeroStoredAfter.Count -eq 1 -and
+        [string]$stableZeroStoredAfter[0].EventId -ceq [string]$stableZeroStoredBefore[0].EventId) 'Zero-source stable ProposalId retry returns the original Invalid record without appending a duplicate event.'
+    $stableZeroChangedShape=Copy-CrossModeMap -InputObject $stableZeroProposal
+    $stableZeroChangedShape['SourceEventIds']=@('ffffffffffffffffffffffffffffffff')
+    Assert-CrossModeThrows { Store-LocalAIRpgStateProposal -CampaignId $stableZeroRetryCampaign.Metadata.CampaignId -Proposal $stableZeroChangedShape -ProposalId $stableZeroRetryId -BasePath $tempRoot } 'Zero-source stable ProposalId rejects a changed source-ID collection.'
+    $stableZeroConfirmRejected=$false
+    try{[void](Confirm-LocalAIRpgStateProposal -CampaignId $stableZeroRetryCampaign.Metadata.CampaignId -ProposalId $stableZeroRetryId -Confirmation 'CONFIRM' -BasePath $tempRoot)}catch{$stableZeroConfirmRejected=$true}
+    $stableZeroAfterConfirm=Get-LocalAIRpgCampaign -CampaignId $stableZeroRetryCampaign.Metadata.CampaignId -BasePath $tempRoot
+    Assert-CrossMode ($stableZeroConfirmRejected -and @($stableZeroAfterConfirm.Events|Where-Object{$_.EventType -eq 'StateProposalCommitted' -and [string]$_.Data.ProposalId -ceq $stableZeroRetryId}).Count -eq 0) 'Zero-source Invalid stable proposal cannot be promoted through confirmation and remains uncommitted after the attempt.'
 
     # Duplicate persisted stable IDs fail closed rather than choosing one of several records.
     $duplicateRetryCampaign=New-LocalAIRpgCampaign -CampaignName 'Duplicate stable proposal IDs' -ConversationId ('duplicate-retry-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot
