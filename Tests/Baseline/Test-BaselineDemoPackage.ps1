@@ -257,6 +257,8 @@ $workspaceRestore = Join-Path $tempRoot 'WorkspaceRestore'
 $workspaceNew = Join-Path $tempRoot 'WorkspaceNew'
 $workspaceTamper = Join-Path $tempRoot 'WorkspaceTamper'
 $workspaceCorrupt = Join-Path $tempRoot 'WorkspaceCorrupt'
+$foreignBranchPackage = Join-Path $tempRoot 'ForeignSourceBranchPackage'
+$workspaceForeignBranch = Join-Path $tempRoot 'WorkspaceForeignSourceBranch'
 $workspaceFileDefault = Join-Path $tempRoot 'WorkspaceFileDefault'
 $workspaceFileExplicit = Join-Path $tempRoot 'WorkspaceFileExplicit'
 $script:installer = Join-Path $repoRoot 'LocalAI\Tools\BaselineDemo\Install-BaselineDemo.ps1'
@@ -432,6 +434,30 @@ try {
         Assert-True ((Get-TestSha256 -Path $target) -ceq $corruptOriginalHashes[[string]$entry.Path]) ('Corrupt package preflight leaves target byte-identical: ' + $entry.Path)
     }
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $workspaceCorrupt 'Tools\BaselineDemo\Backups'))) 'Corrupt package preflight does not create a backup transaction.'
+
+    # A valid package with a foreign SourceBranch is rejected before targets or
+    # transaction/backup state can be changed.
+    Copy-Item -LiteralPath $packageDirectory -Destination $foreignBranchPackage -Recurse
+    $foreignManifestPath=Join-Path $foreignBranchPackage 'manifest.json'
+    $foreignManifest=Get-Content -LiteralPath $foreignManifestPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $foreignManifest.SourceBranch='unapproved-foreign-source-branch'
+    $foreignManifestText=ConvertTo-Json -InputObject $foreignManifest -Depth 40
+    [System.IO.File]::WriteAllText($foreignManifestPath,$foreignManifestText,(New-Object System.Text.UTF8Encoding($false)))
+
+    New-TestWorkspace -Root $workspaceForeignBranch -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $foreignBranchBackupRoot=Join-Path $workspaceForeignBranch 'Tools\\BaselineDemo\\Backups'
+    New-Item -ItemType Directory -Path $foreignBranchBackupRoot -Force|Out-Null
+    $foreignBranchExistingTransaction=Join-Path $foreignBranchBackupRoot 'existing-sentinel'
+    New-Item -ItemType Directory -Path $foreignBranchExistingTransaction -Force|Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $foreignBranchExistingTransaction 'transaction-sentinel.txt'),'pre-existing-backup-state',(New-Object System.Text.UTF8Encoding($false)))
+    $foreignBranchTargetHashes=Get-WorkspacePayloadHashes -Workspace $workspaceForeignBranch -Entries $entries
+    $foreignBranchBackupHashes=Get-OutsideTreeHashes -Root $foreignBranchBackupRoot
+    $foreignBranchBackupDirectoriesBefore=@(Get-ChildItem -LiteralPath $foreignBranchBackupRoot -Directory -Recurse -Force|ForEach-Object{$_.FullName.Substring($foreignBranchBackupRoot.TrimEnd('\\').Length).TrimStart('\\')}|Sort-Object)
+    Assert-Throws { Invoke-TestInstall -Workspace $workspaceForeignBranch -Package $foreignBranchPackage } 'Installer rejects a foreign manifest SourceBranch during package identity preflight.'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceForeignBranch -Entries $entries -Expected $foreignBranchTargetHashes -Context 'Foreign SourceBranch rejection leaves every target byte-identical'
+    Assert-OutsideTreeHashes -Root $foreignBranchBackupRoot -Expected $foreignBranchBackupHashes -Context 'Foreign SourceBranch rejection leaves every existing backup file unchanged'
+    $foreignBranchBackupDirectoriesAfter=@(Get-ChildItem -LiteralPath $foreignBranchBackupRoot -Directory -Recurse -Force|ForEach-Object{$_.FullName.Substring($foreignBranchBackupRoot.TrimEnd('\\').Length).TrimStart('\\')}|Sort-Object)
+    Assert-True (($foreignBranchBackupDirectoriesAfter -join '|') -ceq ($foreignBranchBackupDirectoriesBefore -join '|')) 'Foreign SourceBranch rejection creates no transaction or backup directories and preserves the existing directory inventory.'
 
 
     # Transaction metadata is untrusted input. Every malformed identity/path/list field

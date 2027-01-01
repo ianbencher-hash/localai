@@ -70,7 +70,7 @@ $manifest=Read-BaselineDemoJsonSafe -Path $manifestPath
 if([int]$manifest.SchemaVersion -ne 1 -or
    [string]$manifest.PackageId -cne $script:BaselineDemoPackageId -or
    [string]$manifest.PackageVersion -cne $script:BaselineDemoPackageVersion -or
-   [string]$manifest.SourceBranch -cne 'baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix' -or
+   [string]$manifest.SourceBranch -cne 'rpg-demo-shared-core-dual-mode-2026-12-31' -or
    [string]$manifest.SourceCommit -notmatch '^[0-9a-fA-F]{40}$' -or
    [string]$manifest.AcceptedQwenSourceCommit -cne '0e7a6c3e71adb3b00257f99ff5cf581f9f872cde'){
     throw 'Baseline demo package identity, version, source or schema mismatch.'
