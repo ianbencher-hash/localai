@@ -607,7 +607,12 @@ try {
     $script:consoleInputQueue.Enqueue('0')
     Invoke-Qwen36RpgCampaignConsole -CampaignId $consoleCampaign.Metadata.CampaignId -StatePath 'synthetic-runtime.json' -Runtime ([pscustomobject]@{ContextTokens=16384;ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'}) -BasePath $root
     Assert-True ($script:consoleTurnInputs.Count -eq 2) 'The active-prompt 0 alias returns without dispatching another turn.'
-    # Exercise the production lease recovery -> Chat display -> RPG controls seam.
+    # Exercise production Busy recovery -> Chat display -> RPG controls, plus the
+    # stale RequestPending -> mutex-reacquiring no-lease classifier -> UI/control path.
+    # Resolve child-process dependencies from this test's own invocation context.
+    $repoRoot=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
+    $powerShellExe=Join-Path $PSHOME 'powershell.exe'
+    if(-not(Test-Path -LiteralPath $powerShellExe -PathType Leaf)){throw ('Cannot resolve the current Windows PowerShell executable: '+$powerShellExe)}
     # Busy is backed by a distinct child process which actually owns the named mutex.
     $busyRoot=Join-Path $env:TEMP ('LocalAI-Baseline-RPG-Busy-'+[Guid]::NewGuid().ToString('N'))
     $busyHolderScript=Join-Path $busyRoot 'Hold-RpgIntegrationMutex.ps1'
@@ -674,16 +679,64 @@ try{
         if(Test-Path -LiteralPath $busyRoot -PathType Container){Remove-Item -LiteralPath $busyRoot -Recurse -Force -ErrorAction SilentlyContinue}
     }
 
-    # Free follows the production recovery and mutex-reacquiring stale classifier.
-    # It is not a synthetic Free result injected into the Chat or RPG functions.
+    # The lane is genuinely Free, but this conversation is a stale prepared request.
+    # Recover-Qwen36ConversationPendingRequest must take the Free branch and call
+    # Complete-Qwen36ConversationPendingRequestWithoutLease, which reacquires the
+    # production mutex and rechecks Free before recording a no-dispatch rejection.
     try{
         New-Item -ItemType Directory -Path $freeRoot -Force|Out-Null
         $freeConversation=New-Qwen36Conversation -BasePath $freeRoot -ContextTokens 16384
-        $freeCampaign=New-Qwen36RpgCampaign -CampaignName 'Free lane UI fixture' -ConversationId $freeConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $freeRoot
+        $freeCampaign=New-Qwen36RpgCampaign -CampaignName 'Free lane stale-pending fixture' -ConversationId $freeConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $freeRoot
+        $freeRequestId=[Guid]::NewGuid().ToString('N')
+        $freeUserText='Synthetic request prepared before an owner exit with no lease admission.'
+        $freePayloadSha256=Get-Qwen36Sha256Text -Text $freeUserText
+        [void](Add-Qwen36ConversationEvent -ConversationId $freeConversation.Metadata.ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{
+            RequestId=$freeRequestId;UserText=$freeUserText;RequestSha256=$freePayloadSha256
+        }) -BasePath $freeRoot)
+        Set-Qwen36ConversationStatus -ConversationId $freeConversation.Metadata.ConversationId -Status 'RequestPending' -Reason 'Synthetic owner exit after durable preparation and before lease admission.' -RequestId $freeRequestId -BasePath $freeRoot
+
+        $pendingBefore=Get-Qwen36Conversation -ConversationId $freeConversation.Metadata.ConversationId -BasePath $freeRoot
+        $pendingHistoryBefore=Get-Qwen36ConversationRequestStatusHistory -Conversation $pendingBefore -RequestId $freeRequestId
+        $leaseEventsBefore=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $freeRoot).EventsPath)
+        $activeBefore=Get-Qwen36LeaseActive -BasePath $freeRoot
+        Assert-True ([string]$pendingBefore.Metadata.Status -ceq 'RequestPending' -and [string]$pendingBefore.Metadata.LastRequestId -ceq $freeRequestId -and
+            $pendingHistoryBefore.RequestPendingEvents.Count -eq 1 -and $pendingHistoryBefore.ActiveEvents.Count -eq 0) 'Stale fixture begins with one exact RequestPending status and no Active status.'
+        Assert-True ([string]$activeBefore.Status -ceq 'Free' -and
+            @($leaseEventsBefore|Where-Object{[string]$_.Data.RequestId -ceq $freeRequestId}).Count -eq 0) 'Stale fixture begins with a genuinely Free global lane and no lease journal evidence for its request.'
+
+        $freePendingRecovery=Recover-Qwen36ConversationPendingRequest -ConversationId $freeConversation.Metadata.ConversationId -BasePath $freeRoot
+        $pendingAfter=Get-Qwen36Conversation -ConversationId $freeConversation.Metadata.ConversationId -BasePath $freeRoot
+        $pendingHistoryAfter=Get-Qwen36ConversationRequestStatusHistory -Conversation $pendingAfter -RequestId $freeRequestId
+        $leaseEventsAfter=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $freeRoot).EventsPath)
+        $freeActiveAfter=Get-Qwen36LeaseActive -BasePath $freeRoot
+        $freeRejected=@($pendingAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $freeRequestId})
+        $freeTerminal=@($pendingAfter.Events|Where-Object{
+            [string]$_.Data.RequestId -ceq $freeRequestId -and $_.EventType -in @('RequestResponseReceived','RequestTerminalFailure','RequestOutcomeUnknown','RequestPreflightFailed')
+        })
+        $freeLeaseEvidence=@($leaseEventsAfter|Where-Object{[string]$_.Data.RequestId -ceq $freeRequestId})
+        Assert-True ([string]$freePendingRecovery.Status -ceq 'Active' -and [bool]$freePendingRecovery.Recovered -and
+            [string]$freePendingRecovery.Outcome -ceq 'RejectedBeforeDispatch' -and
+            [string]$freePendingRecovery.RecoveryPhase -ceq 'PreDispatchRecovered' -and [bool]$freePendingRecovery.RecoveryVerified -and
+            [string]$freePendingRecovery.RequestId -ceq $freeRequestId) 'Production pending recovery classifies the exact stale request as PreDispatchRecovered through the Free no-lease path.'
+        Assert-True ([string]$pendingAfter.Metadata.Status -ceq 'Active' -and [string]$pendingAfter.Metadata.LastRequestId -ceq $freeRequestId -and
+            $pendingHistoryAfter.RequestPendingEvents.Count -eq 1 -and $pendingHistoryAfter.ActiveEvents.Count -eq 1 -and
+            [int]$pendingHistoryAfter.RequestPendingEvents[0].Sequence -lt [int]$freeRejected[0].Sequence -and
+            [int]$freeRejected[0].Sequence -lt [int]$pendingHistoryAfter.ActiveEvents[0].Sequence) 'Production classifier persists the exact rejection between RequestPending and Active, then verifies the Active status.'
+        Assert-True ($freeRejected.Count -eq 1 -and $freeRejected[0].Data.NoAutomaticRetry -is [bool] -and [bool]$freeRejected[0].Data.NoAutomaticRetry -and
+            [string]$freeRejected[0].Data.RequestId -ceq $freeRequestId -and [string]$freeRejected[0].Data.UserText -ceq $freeUserText -and
+            $freeTerminal.Count -eq 0) 'Stale request gets one typed no-automatic-retry rejection and no response, terminal-failure, unknown or preflight event.'
+        Assert-True ([string]$freeActiveAfter.Status -ceq 'Free' -and
+            @($freeLeaseEvidence|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired'}).Count -eq 0 -and
+            @($freeLeaseEvidence|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted'}).Count -eq 0 -and
+            @($freeLeaseEvidence|Where-Object{$_.EventType -eq 'InteractiveRequestBytesCommitted'}).Count -eq 0 -and
+            @($freeLeaseEvidence|Where-Object{$_.EventType -in @('InteractiveOutcomeUnknown','LeaseOutcomeUnknownAfterOwnerExit','UnknownOutcomeAcknowledgedWithoutRetry','LeaseRejectedBeforeDispatch')}).Count -eq 0) 'Under-mutex Free recheck leaves the shared lane Free and proves zero acquisition, dispatch, committed-byte or terminal lease evidence.'
+
+        # Now pass the production-recovered Active conversation and Free lane
+        # through the real Chat display and RPG controls.
         $freeDisplay=Get-Qwen36UnresolvedLeaseDisplay -BasePath $freeRoot
-        Assert-True ($null -eq $freeDisplay) 'Production Chat display runs the real Free recovery and returns no unresolved lease.'
+        Assert-True ($null -eq $freeDisplay) 'Production Chat display sees the classifier-recovered Free lane as clear.'
         $freeActive=Get-Qwen36LeaseActive -BasePath $freeRoot
-        Assert-True ([string]$freeActive.Status -ceq 'Free') 'Production Free recovery leaves the global lane in its lock-consistent Free state.'
+        Assert-True ([string]$freeActive.Status -ceq 'Free') 'Production Chat display preserves the post-classification Free state.'
         $script:consoleInputQueue=New-Object System.Collections.Queue
         $script:consoleInputQueue.Enqueue('4')
         $script:consoleInputQueue.Enqueue('0')
@@ -691,11 +744,12 @@ try{
         $script:consoleDisplayLines.Clear()
         $script:resolveCallCount=0
         $freeControlResult=Invoke-Qwen36RpgCampaignControls -CampaignId $freeCampaign.Metadata.CampaignId -BasePath $freeRoot
-        Assert-True ($freeControlResult -ceq 'Back' -and $script:resolveCallCount -eq 0) 'Production RPG controls treat real Free recovery as clear and do not enter no-retry acknowledgement.'
-        Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -like 'Type exactly:*' -or $_ -like '*RequestId*'}).Count -eq 0) 'Real Free recovery does not solicit an acknowledgement or identity.'
+        Assert-True ($freeControlResult -ceq 'Back' -and $script:resolveCallCount -eq 0) 'Production RPG controls treat the classifier-recovered Free lane as clear and do not enter no-retry acknowledgement.'
+        Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -like 'Type exactly:*' -or $_ -like '*RequestId*'}).Count -eq 0) 'Production Free Chat/RPG path does not solicit acknowledgement or unavailable lease identity.'
     }finally{
         if(Test-Path -LiteralPath $freeRoot -PathType Container){Remove-Item -LiteralPath $freeRoot -Recurse -Force -ErrorAction SilentlyContinue}
     }
+
 
     Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
     # OutcomeUnknown always routes to acknowledgement controls, never to ordinary Dalen input.
