@@ -466,3 +466,30 @@ At the exact source, `Get-LocalAIRpgSessionJournal` calls `Get-LocalAIRpgCampaig
 - Issue #40 remains the sole active workstream. Issue #45 remains queued second and inactive. One Implementation owner only.
 - No fixed calendar deadline is recorded. Future implementation orders must include the rolling ~40 aggregate team-working-hour outlook.
 
+## 29. Issue #40 Session Journal diagnosis accepted and bounded correction order — 2027-01-01
+
+This supersedes the diagnosis-only stop in section 28 for **implementation only**. It does not authorize validation or CI. Controlling PM review/correction order: Issue #40 comment [#8285931922](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8285931922). Accepted Implementation diagnosis: [#8285870002](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8285870002).
+
+### Accepted diagnosis
+- Exact current source remains branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`, head `7bdb384ea371ece83f4688229064384b3ed9afa2`.
+- The failed run #53165949643, attempt 1, tag -07, failed at cross-mode line 999 with a stale expectation that the read-only Session Journal contains exactly one StateProposalCommitted row.
+- Static fixture flow predicts 13 complete campaign events and four committed proposal events (the original Qwen proposal plus primary/unrelated AddUnresolvedThread and ResolveUnresolvedThread). These counts are source-derived, not observed runtime counts. The run did not emit a journal dump/count.
+- The reader contract is one row per campaign event in ledger order; no filtering or reader cardinality defect was demonstrated. The renderer's omission of ProposalId is a separate presentation concern, deferred.
+- The later cross-mode assertions after line 999 were authored but not executed. Qwen chat/persistence's 225 assertions passed; installer/package/artifact steps were skipped; zero artifacts exist.
+
+### Bounded implementation order
+- Required sole parent/current branch head before commit: `7bdb384ea371ece83f4688229064384b3ed9afa2`.
+- One normal child commit, exactly two permitted paths:
+  1. `Tests/Baseline/Test-LocalAIRpgCrossMode.ps1`: replace stale count-only journal assertion with complete 13-row ordered ledger comparison; validate Sequence, EventId, AtUtc, EventType, SourceText and Data; verify exact identity and uniqueness for the four dynamically captured Qwen ProposalIds and their independently generated Legacy equivalents; exercise zero/one/multiple commit cardinalities; snapshot Metadata, Events, Projection and Execution before/after to prove read-only behavior; retain later assertions.
+  2. `.github/workflows/test-baseline-qwen-chat-rpg.yml`: synchronized shared-tag guard increment 14 → 15 and diagnostic fourteen-commit → fifteen-commit only. Keep behind zero, fixed ancestor, exact original nine-path set, protected payload fence, accepted baseline pin, tag prefix, PM101 package-only path and all other workflow configuration/steps.
+- Direct compare after delivery: 1/0/1 and exactly the two paths. Cumulative from `b98f9da4ac6b881af39be66bc762961814f37e16`: 15/0 and exactly the original nine paths. No tenth path.
+- Preserve seven protected Qwen payloads and accepted baseline `4fec072e6a7696074ccc14cc88c2d9d76919d95d`.
+- No production reader/writer, replay, Qwen/Legacy adapter or console UI change is authorized by this test failure.
+- Implementation delivery must include exact SHA, sole parent, full diff, compare/path lists and preservation evidence. No parser, test or CI execution during delivery.
+
+### Gates and immutable boundary
+- After delivery require independent Engineering review of the new exact SHA, then fresh PM exact-head preflight. No approval transfers to the new SHA.
+- Tag `rpg-shared-core-pm-ci-20270101-07` / object `ec98e892a3835d40783b86daec401143e1707489` and failed run #53165949643 remain immutable. Earlier failed tag -06/run #53155286294 also remain immutable.
+- No tests, parsing, CI, dispatch, retry/rerun, new tag, package, artifact, QC, merge, release, target/runtime, campaign, RAG or benchmark action is authorized. A future CI attempt needs its own PM authorization and freshly checked local/remote tag absence.
+- Issue #40 remains sole active workstream; Issue #45 remains queued second and inactive. One Implementation owner only.
+- No fixed calendar deadline is recorded. Future implementation orders retain the rolling ~40 aggregate team-working-hour outlook.
