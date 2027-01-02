@@ -1400,6 +1400,8 @@ try{
         ContextPacketSha256=$preAckDuplicateFixture.ContextPacketSha256
     }) -OperationId ('preack-duplicate-link-'+$preAckDuplicateFixture.RequestId) -BasePath $preAckDuplicateRoot)
     $preAckDuplicateCampaignRead=Get-Qwen36RpgCampaign -CampaignId $preAckDuplicateCampaign.Metadata.CampaignId -BasePath $preAckDuplicateRoot
+    $preAckDuplicateBeforeProjection=ConvertTo-Qwen36CompactJson -Value $preAckDuplicateCampaignRead.Projection
+    $preAckDuplicateBeforeCount=@($preAckDuplicateCampaignRead.Events).Count
     $preAckDuplicateConversationRead=Get-Qwen36Conversation -ConversationId $preAckDuplicateFixture.ConversationId -BasePath $preAckDuplicateRoot
     $preAckDuplicateFailure=''
     try{
@@ -1407,6 +1409,8 @@ try{
     }catch{$preAckDuplicateFailure=$_.Exception.Message}
     Assert-True ($preAckDuplicateFailure -like '*requires exactly one CampaignTurnRequestLinked event*found 2*') 'Pre-acknowledgement validator rejects all RequestId-scoped links before comparing the contradictory ConversationId.'
     $preAckDuplicateAfter=Get-Qwen36RpgCampaign -CampaignId $preAckDuplicateCampaign.Metadata.CampaignId -BasePath $preAckDuplicateRoot
+    Assert-True (@($preAckDuplicateAfter.Events).Count -eq $preAckDuplicateBeforeCount -and
+        (ConvertTo-Qwen36CompactJson -Value $preAckDuplicateAfter.Projection) -ceq $preAckDuplicateBeforeProjection) 'Pre-acknowledgement duplicate-link rejection preserves campaign event count and projection.'
     Assert-True (@($preAckDuplicateAfter.Events|Where-Object{$_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active' -and [string]$_.Data.RequestId -ceq $preAckDuplicateFixture.RequestId}).Count -eq 0) 'Pre-acknowledgement duplicate-link rejection performs no Active campaign write.'
 
     $preAckMismatchRoot=New-TestQwen36RpgIsolatedBasePath -ParentRoot $root -Label 'preack-packet-mismatch'
@@ -1414,6 +1418,8 @@ try{
     $preAckMismatchCampaign=New-Qwen36RpgCampaign -CampaignName 'Pre-ack packet digest mismatch' -ConversationId $preAckMismatchConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $preAckMismatchRoot
     $preAckMismatchFixture=New-TestQwen36RpgAcknowledgedFinalizationFixture -Campaign $preAckMismatchCampaign -BasePath $preAckMismatchRoot -EvidenceMode 'MismatchedPacket'
     $preAckMismatchCampaignRead=Get-Qwen36RpgCampaign -CampaignId $preAckMismatchCampaign.Metadata.CampaignId -BasePath $preAckMismatchRoot
+    $preAckMismatchBeforeProjection=ConvertTo-Qwen36CompactJson -Value $preAckMismatchCampaignRead.Projection
+    $preAckMismatchBeforeCount=@($preAckMismatchCampaignRead.Events).Count
     $preAckMismatchConversationRead=Get-Qwen36Conversation -ConversationId $preAckMismatchFixture.ConversationId -BasePath $preAckMismatchRoot
     $preAckMismatchFailure=''
     try{
@@ -1421,6 +1427,8 @@ try{
     }catch{$preAckMismatchFailure=$_.Exception.Message}
     Assert-True ($preAckMismatchFailure -like '*context digest does not match its exact RpgContextPacketPrepared event*') 'Pre-acknowledgement validator rejects a unique packet event with the wrong canonical digest before any user prompt.'
     $preAckMismatchAfter=Get-Qwen36RpgCampaign -CampaignId $preAckMismatchCampaign.Metadata.CampaignId -BasePath $preAckMismatchRoot
+    Assert-True (@($preAckMismatchAfter.Events).Count -eq $preAckMismatchBeforeCount -and
+        (ConvertTo-Qwen36CompactJson -Value $preAckMismatchAfter.Projection) -ceq $preAckMismatchBeforeProjection) 'Pre-acknowledgement packet-digest rejection preserves campaign event count and projection.'
     Assert-True (@($preAckMismatchAfter.Events|Where-Object{$_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active' -and [string]$_.Data.RequestId -ceq $preAckMismatchFixture.RequestId}).Count -eq 0) 'Pre-acknowledgement packet-digest rejection performs no Active campaign write.'
 
 $mismatchConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384
