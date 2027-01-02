@@ -1,13 +1,13 @@
 LOCALAI BASELINE QWEN RPG DEMO KIT
 ==================================
 
-Package version: 0.1.3
+Package version: 0.1.4
 
 Purpose
 -------
 This is a source package for the baseline Qwen RPG demonstrator. It includes a
 shared backend-neutral campaign core and TurnRequest/TurnResult contract, a Qwen
-adapter, and a two-role serial legacy PipelineRunner adapter. It updates twelve
+adapter, and a two-role serial legacy PipelineRunner adapter. It updates thirteen
 allowlisted payload files across the Qwen35Inference module, Launcher Engine,
 PipelineRunner adapter and one RPG pipeline definition. It does not install
 runtime binaries, models, drivers or external dependencies.
@@ -22,7 +22,7 @@ Extract this ZIP to a writable folder and run Install-BaselineDemo.bat.
 The installer and BaselineDemoFilesystem.ps1 must remain together in the
 extracted package directory. The installer verifies:
 - package ID/version, source-commit format and the package manifest;
-- the SHA-256 and byte count of every one of the twelve allowlisted payload files;
+- the SHA-256, byte count and source-commit Git blob ID of every one of the thirteen compatibility payload files;
 - the shared filesystem-guard support-file hash;
 - existing Qwen module prerequisites before creating a transaction.
 
@@ -45,7 +45,7 @@ path has been bootstrap-validated, an omitted PackageRoot is set to that exact
 installer directory. An explicitly supplied PackageRoot remains supported and
 is still required to resolve to the installer and shared-guard directory.
 
-The v0.1.3 package adds the shared RPG campaign core, common turn/result
+The v0.1.4 package adds the exact Qwen InteractiveLease component to the shared RPG campaign core, common turn/result
 contract, legacy two-role adapter and pipeline definition. The Qwen campaign
 store and RPG path use compatibility wrappers over the shared canonical
 ledger. Domain events remain backend-neutral; model, runtime, role, context,
@@ -64,10 +64,10 @@ Installing
   the target's bytes/hash to those two recorded states.
 
 Installed
-  All twelve replacements and post-install module prerequisites were verified.
+  All thirteen replacements and post-install module prerequisites were verified.
 
 RollingBack
-  Recovery has preflighted all twelve target states and all original backups.
+  Recovery has preflighted all thirteen target states and all original backups.
   Restoration/removal proceeds idempotently, with durable per-file progress.
 
 RolledBack
@@ -89,7 +89,7 @@ is a safe no-op. To recover a specific transaction, use:
 
 Recovery validates the entire transaction record before reading backup bytes or
 changing targets. It requires the exact package ID/version, schema, source SHA,
-workspace, transaction-directory identity and twelve unique allowlisted paths.
+workspace, transaction-directory identity and thirteen unique allowlisted paths.
 Backup-relative paths must exactly mirror their allowlisted target path beneath
 that transaction's original directory. Every original backup is checked by
 SHA-256 and byte count. Targets must be demonstrably in their recorded original
@@ -120,7 +120,7 @@ transaction identity and the exact file records. It detects accidental or
 partial metadata edits. It is not a digital signature or authentication token.
 A same-user actor who can rewrite both transaction metadata and backup bytes can
 recompute unkeyed hashes. The enforcement property is narrower and explicit:
-malformed or altered metadata cannot choose a path outside the exact twelve-file
+malformed or altered metadata cannot choose a path outside the exact thirteen-file
 allowlist, another transaction directory, or another workspace, and backup
 bytes must match the selected transaction's recorded values. This package does
 not protect against a fully privileged or malicious same-user actor replacing

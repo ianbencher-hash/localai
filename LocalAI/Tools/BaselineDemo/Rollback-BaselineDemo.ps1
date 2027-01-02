@@ -65,7 +65,7 @@ function Assert-BaselineDemoTransaction {
     if([string]$Transaction.Status -eq 'RollingBack' -and [string]::IsNullOrWhiteSpace([string]$Transaction.RollingBackAtUtc)){throw 'RollingBack transaction has no RollingBackAtUtc timestamp.'}
 
     $files=@($Transaction.Files)
-    if($files.Count -ne 12){throw 'Transaction must contain exactly twelve file records.'}
+    if($files.Count -ne 13){throw 'Transaction must contain exactly thirteen file records.'}
     $seen=@{}
     foreach($item in $files){
         foreach($name in @('RelativePath','BackupRelativePath','ExistedBefore','OriginalSha256','OriginalBytes','InstalledSha256','InstalledBytes','InstallProgress','RollbackProgress')){
