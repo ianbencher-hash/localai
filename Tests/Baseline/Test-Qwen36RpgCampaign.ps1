@@ -356,7 +356,7 @@ function New-TestQwen36RpgAbandonedLeaseFixture {
     )
     return [pscustomobject]@{
         RequestId=$requestId;ConversationId=$conversationId;TurnId=$turnId
-        PlayerTurnEventId=[string]$player.EventId;ContextPacketSha256=$contextSha
+        PlayerTurnEventId=[string]$player.EventId;ContextPacketSha256=$contextSha;PacketEventSha256=$packetEventSha
         Lease=$lease;LeaseEvents=$events
     }
 }
