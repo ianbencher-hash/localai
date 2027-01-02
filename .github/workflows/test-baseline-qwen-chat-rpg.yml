@@ -8,6 +8,7 @@ on:
       - baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix
     tags:
       - 'rpg-shared-core-pm-ci-*'
+      - 'qwen-module-integration-pm-ci-*'
     paths:
       - "LocalAI/Launcher/Modules/Qwen35Inference/**"
       - "LocalAI/Launcher/Engine/**"
@@ -150,17 +151,17 @@ jobs:
       - name: Build hash-closed Baseline Qwen RPG demo kit
         shell: powershell
         run: |
-          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.3'
+          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.4'
           & ".\LocalAI\Tools\BaselineDemo\Build-BaselineDemoKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) { throw ("Baseline demo package build failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload Baseline Qwen RPG demo kit and external SHA-256 receipt
         uses: actions/upload-artifact@v4
         with:
-          name: Baseline_Qwen_RPG_Demo_Kit_v0.1.3
+          name: Baseline_Qwen_RPG_Demo_Kit_v0.1.4
           path: |
-            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.3.zip
-            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.3.zip.sha256.txt
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.4.zip
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.4.zip.sha256.txt
           if-no-files-found: error
           compression-level: 0
 
@@ -183,9 +184,31 @@ jobs:
           if ($actualParent.Length -ne 40 -or $actualParent -cne $baselineParent) {
             throw ("Accepted baseline branch moved: " + $actualParent)
           }
+          $integrationTagPrefix = "refs/tags/qwen-module-integration-pm-ci-"
+          $isQwenModuleIntegrationTagPush = ([string]$env:GITHUB_REF).StartsWith($integrationTagPrefix, [System.StringComparison]::Ordinal)
           $sharedCoreTagPrefix = "refs/tags/rpg-shared-core-pm-ci-"
           $isSharedCoreTagPush = ([string]$env:GITHUB_REF).StartsWith($sharedCoreTagPrefix, [System.StringComparison]::Ordinal)
-          if ($isSharedCoreTagPush) {
+          if ($isQwenModuleIntegrationTagPush) {
+            $expectedParent = "c030cbc60c2db2841c6e54a58b6ba2161218524b"
+            $integrationBatchPaths = @(
+              ".github/workflows/test-baseline-qwen-chat-rpg.yml",
+              "LocalAI/Launcher/Modules/Qwen35Inference/module.json",
+              "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1",
+              "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1",
+              "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1",
+              "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1",
+              "LocalAI/Tools/BaselineDemo/BaselineDemoFilesystem.ps1",
+              "LocalAI/Tools/BaselineDemo/Build-BaselineDemoKit.ps1",
+              "LocalAI/Tools/BaselineDemo/Install-BaselineDemo.ps1",
+              "LocalAI/Tools/BaselineDemo/README_BaselineDemo.txt",
+              "LocalAI/Tools/BaselineDemo/Rollback-BaselineDemo.ps1",
+              "Tests/Baseline/Test-BaselineDemoPackage.ps1",
+              "Tests/Baseline/Test-Qwen36ChatPersistence.ps1",
+              "Tests/Baseline/Test-Qwen36RpgCampaign.ps1",
+              "Tests/Baseline/Qwen36LeaseWorker.ps1"
+            )
+            $allowed = $integrationBatchPaths
+          } elseif ($isSharedCoreTagPush) {
             $expectedParent = "b98f9da4ac6b881af39be66bc762961814f37e16"
             $sharedCoreBatchPaths = @(
               ".github/workflows/test-baseline-qwen-chat-rpg.yml",
@@ -213,12 +236,18 @@ jobs:
           }
           $compare = Invoke-RestMethod -Method Get -Headers $headers -Uri ("https://api.github.com/repos/{0}/compare/{1}...{2}" -f $ownerRepo, $expectedParent, $env:SOURCE_HEAD_SHA)
           if ([string]$compare.status -cne "ahead") { throw ("Expected candidate ahead of its approved source baseline; compare status: " + [string]$compare.status) }
+          if ($isQwenModuleIntegrationTagPush -and ([int]$compare.ahead_by -ne 1 -or [int]$compare.behind_by -ne 0)) {
+            throw "The integrated Qwen module candidate must be exactly one normal child commit ahead of c030cbc and zero commits behind."
+          }
           if ($isSharedCoreTagPush -and ([int]$compare.ahead_by -ne 15 -or [int]$compare.behind_by -ne 0)) {
             throw "The controlled shared RPG tag must identify the exact fifteen-commit implementation/source/workflow chain directly on the Engineering-PASS source."
           }
-          $boundaryDescription = if ($isSharedCoreTagPush) { "shared RPG source/workflow/package-identity batch" } else { "PM101 package-only candidate" }
+          $boundaryDescription = if ($isQwenModuleIntegrationTagPush) { "integrated Qwen module compatibility/recovery batch" } elseif ($isSharedCoreTagPush) { "shared RPG source/workflow/package-identity batch" } else { "PM101 package-only candidate" }
           $changed = @($compare.files | ForEach-Object { [string]$_.filename })
           if ($changed.Count -eq 0) { throw ("GitHub compare returned no changed paths for the " + $boundaryDescription + ".") }
+          if ($isQwenModuleIntegrationTagPush -and ($changed.Count -ne $integrationBatchPaths.Count -or @($changed | Where-Object { $integrationBatchPaths -cnotcontains $_ }).Count -gt 0 -or @($integrationBatchPaths | Where-Object { $changed -cnotcontains $_ }).Count -gt 0)) {
+            throw "The integrated Qwen module tag must contain exactly the approved fifteen-path correction batch."
+          }
           if ($isSharedCoreTagPush -and ($changed.Count -ne $sharedCoreBatchPaths.Count -or @($changed | Where-Object { $sharedCoreBatchPaths -cnotcontains $_ }).Count -gt 0 -or @($sharedCoreBatchPaths | Where-Object { $changed -cnotcontains $_ }).Count -gt 0)) {
             throw "The controlled shared RPG tag must contain exactly the approved nine-path implementation/workflow/package-identity batch."
           }
@@ -228,12 +257,23 @@ jobs:
           $protectedPayload = @(
             "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineCampaignStore.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/run.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/module.json"
           )
+          if ($isQwenModuleIntegrationTagPush) {
+            $integrationPayloadExceptions = @(
+              "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1",
+              "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1",
+              "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1",
+              "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1",
+              "LocalAI/Launcher/Modules/Qwen35Inference/module.json"
+            )
+            $protectedPayload = @($protectedPayload | Where-Object { $integrationPayloadExceptions -cnotcontains $_ })
+          }
           $payloadChanges = @($changed | Where-Object { $protectedPayload -ccontains $_ })
           if ($payloadChanges.Count -gt 0) { throw ("Protected Qwen/RPG payload changed: " + ($payloadChanges -join ", ")) }
           Write-Host ("PASS: {0} API comparison is scoped to {1} authorized path(s); protected Qwen/RPG payload paths are unchanged." -f $boundaryDescription,$changed.Count) -ForegroundColor Green

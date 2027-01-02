@@ -2,11 +2,12 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 $script:BaselineDemoPackageId = 'LOCALAI_BASELINE_QWEN_RPG_DEMO'
-$script:BaselineDemoPackageVersion = '0.1.3'
+$script:BaselineDemoPackageVersion = '0.1.4'
 $script:BaselineDemoTransactionSchemaVersion = 2
 $script:BaselineDemoPayloadPaths = @(
     'Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1',
     'Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1',
+    'Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1',
     'Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1',
     'Launcher/Modules/Qwen35Inference/Qwen36BaselineCampaignStore.ps1',
     'Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1',
@@ -148,6 +149,19 @@ function Ensure-BaselineDemoDirectory {
     }
     [void](Assert-BaselineDemoNoReparsePoints -Path $full)
     return $full
+}
+
+function Get-BaselineDemoGitBlobSha1 {
+    param([Parameter(Mandatory=$true)][string]$Path)
+    [void](Assert-BaselineDemoNoReparsePoints -Path $Path)
+    $bytes=[System.IO.File]::ReadAllBytes($Path)
+    $header=[System.Text.Encoding]::ASCII.GetBytes(('blob '+[string]$bytes.Length+[char]0))
+    $content=New-Object byte[] ($header.Length+$bytes.Length)
+    [Array]::Copy($header,0,$content,0,$header.Length)
+    [Array]::Copy($bytes,0,$content,$header.Length,$bytes.Length)
+    $sha=[System.Security.Cryptography.SHA1]::Create()
+    try{return ([BitConverter]::ToString($sha.ComputeHash($content))).Replace('-','').ToLowerInvariant()}
+    finally{$sha.Dispose()}
 }
 
 function Get-BaselineDemoHash {

@@ -144,6 +144,120 @@ function Set-Qwen36ConversationStatus {
     Write-Qwen36AtomicJson -Path $conversation.MetadataPath -Value $conversation.Metadata
     [void](Write-Qwen36AppendOnlyEvent -Path $conversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status=$Status;Reason=$Reason;RequestId=$RequestId}))
 }
+
+function Get-Qwen36ConversationRequestStatusHistory {
+    param([Parameter(Mandatory=$true)]$Conversation,[Parameter(Mandatory=$true)][string]$RequestId)
+    if($RequestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Conversation status-history RequestId is malformed.'}
+    $statusEvents=@($Conversation.Events|Where-Object{
+        if($_.EventType -ne 'ConversationStatusChanged'){return $false}
+        $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+        return ($rid -ceq $RequestId)
+    })
+    $pending=@($statusEvents|Where-Object{[string]$_.Data.Status -ceq 'RequestPending'})
+    $unknown=@($statusEvents|Where-Object{[string]$_.Data.Status -ceq 'OutcomeUnknown'})
+    $active=@($statusEvents|Where-Object{[string]$_.Data.Status -ceq 'Active'})
+    $unsupported=@($statusEvents|Where-Object{[string]$_.Data.Status -cnotin @('RequestPending','OutcomeUnknown','Active')})
+    $acknowledgementEvents=@($Conversation.Events|Where-Object{
+        if($_.EventType -ne 'RequestOutcomeUnknownAcknowledged'){return $false}
+        $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+        return ($rid -ceq $RequestId)
+    })
+    $validAcknowledgements=@($acknowledgementEvents|Where-Object{
+        $noRetryProperty=$_.Data.PSObject.Properties['NoRetry']
+        return ($null -ne $noRetryProperty -and $noRetryProperty.Value -is [bool] -and [bool]$noRetryProperty.Value)
+    })
+    if($pending.Count -gt 1){throw ('Duplicate matching RequestPending status events exist for RequestId '+$RequestId+'.')}
+    if($unknown.Count -gt 1){throw ('Duplicate matching OutcomeUnknown status events exist for RequestId '+$RequestId+'.')}
+    if($active.Count -gt 1){throw ('Duplicate matching Active status events exist for RequestId '+$RequestId+'.')}
+    if($acknowledgementEvents.Count -gt 1){throw ('Duplicate matching no-retry acknowledgement events exist for RequestId '+$RequestId+'.')}
+    if($acknowledgementEvents.Count -eq 1 -and $validAcknowledgements.Count -ne 1){
+        throw ('Matching no-retry acknowledgement is malformed for RequestId '+$RequestId+'.')
+    }
+    if($unsupported.Count -gt 0){throw ('Contradictory matching conversation status history exists for RequestId '+$RequestId+'.')}
+    if($unknown.Count -eq 1){
+        if($pending.Count -ne 1){
+            throw ('OutcomeUnknown status lacks exactly one matching RequestPending status event for RequestId '+$RequestId+'.')
+        }
+        if([int]$pending[0].Sequence -ge [int]$unknown[0].Sequence){
+            throw ('Contradictory matching conversation status order exists for RequestId '+$RequestId+'.')
+        }
+        if($acknowledgementEvents.Count -eq 1 -and [int]$unknown[0].Sequence -ge [int]$acknowledgementEvents[0].Sequence){
+            throw ('No-retry acknowledgement precedes the matching OutcomeUnknown status for RequestId '+$RequestId+'.')
+        }
+        if($active.Count -eq 1){
+            if($acknowledgementEvents.Count -ne 1){
+                throw ('OutcomeUnknown-to-Active status transition lacks an explicit matching no-retry acknowledgement for RequestId '+$RequestId+'.')
+            }
+            if([int]$acknowledgementEvents[0].Sequence -ge [int]$active[0].Sequence){
+                throw ('No-retry acknowledgement does not precede the matching Active status for RequestId '+$RequestId+'.')
+            }
+        }
+    }else{
+        if($acknowledgementEvents.Count -gt 0){
+            throw ('No-retry acknowledgement exists without a matching OutcomeUnknown status for RequestId '+$RequestId+'.')
+        }
+        if($pending.Count -eq 1 -and $active.Count -eq 1 -and [int]$pending[0].Sequence -ge [int]$active[0].Sequence){
+            throw ('Contradictory matching conversation status order exists for RequestId '+$RequestId+'.')
+        }
+    }
+    return [pscustomobject]@{Events=$statusEvents;RequestPendingEvents=$pending;ActiveEvents=$active}
+}
+
+function Ensure-Qwen36ConversationActiveStatusEvent {
+    param(
+        [Parameter(Mandatory=$true)][string]$ConversationId,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [string]$Reason='',
+        [string]$BasePath='',
+        [switch]$AllowPriorRequestIdentity
+    )
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $history=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $RequestId
+
+    if($AllowPriorRequestIdentity){
+        if([string]$conversation.Metadata.Status -cne 'Active'){
+            throw 'An acquired-only pre-prepare lease requires Active conversation metadata before status recovery.'
+        }
+        if($history.Events.Count -eq 0){
+            if([string]$conversation.Metadata.LastRequestId -cne $RequestId){
+                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason $Reason -RequestId $RequestId -BasePath $BasePath
+            }else{
+                [void](Write-Qwen36AppendOnlyEvent -Path $conversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='Active';Reason=$Reason;RequestId=$RequestId}))
+            }
+        }elseif($history.RequestPendingEvents.Count -eq 0 -and $history.ActiveEvents.Count -eq 1 -and
+            [string]$conversation.Metadata.LastRequestId -ceq $RequestId){
+            # The complete Active status write already survived an earlier recovery attempt.
+        }else{
+            throw 'Acquired-only lease has contradictory request-specific status history; the global lane remains blocked.'
+        }
+    }else{
+        if([string]$conversation.Metadata.LastRequestId -cne $RequestId){
+            throw 'Conversation metadata LastRequestId does not match the exact pre-dispatch request.'
+        }
+        if([string]$conversation.Metadata.Status -ceq 'RequestPending'){
+            if($history.ActiveEvents.Count -ne 0){
+                throw 'Conversation metadata is RequestPending but its request-specific journal already records Active.'
+            }
+            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason $Reason -RequestId $RequestId -BasePath $BasePath
+        }elseif([string]$conversation.Metadata.Status -ceq 'Active'){
+            if($history.ActiveEvents.Count -eq 0){
+                # Metadata may have been written before the append-only status event failed.
+                # Repair only the missing event; never rewrite metadata or duplicate history.
+                [void](Write-Qwen36AppendOnlyEvent -Path $conversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='Active';Reason=$Reason;RequestId=$RequestId}))
+            }
+        }else{
+            throw ('Conversation status cannot be reconciled to Active: '+[string]$conversation.Metadata.Status+'.')
+        }
+    }
+
+    $verified=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $verifiedHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $verified -RequestId $RequestId
+    if([string]$verified.Metadata.Status -cne 'Active' -or [string]$verified.Metadata.LastRequestId -cne $RequestId -or
+       $verifiedHistory.ActiveEvents.Count -ne 1){
+        throw 'Exact Active conversation metadata and one matching Active status event could not be verified.'
+    }
+    return $verified
+}
 function Confirm-Qwen36ConversationParityMismatch {
     param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$Confirmation,[string]$BasePath='')
     $required='I ACCEPT THAT TOKEN-COUNT PARITY WAS NOT VERIFIED FOR THIS CONVERSATION'
